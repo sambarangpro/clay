@@ -128,7 +128,8 @@ body.kb-on { --sab: 0px; }
   border: 1px solid var(--line); border-bottom: 4px solid var(--cap-edge);
 }
 .id-input::placeholder { font-size: 15px; letter-spacing: 0; font-weight: 400; }
-#loginMsg { min-height: 22px; margin-top: 12px; color: var(--danger); font-size: 14px; }
+#loginMsg { min-height: 22px; margin-top: 12px; color: var(--muted); font-size: 14px; }
+#loginMsg.err { color: var(--danger); }
 .hint { margin-top: 18px; color: var(--muted); font-size: 13px; }
 
 /* ---------- Laci menu di sisi kanan (geser dari tepi kanan ke dalam, seperti AnyDesk) ---------- */
@@ -307,6 +308,19 @@ details.set-row summary::-webkit-details-marker { display: none; }
 details.set-row .chev { color: var(--muted); transition: transform 0.18s; }
 details.set-row[open] .chev { transform: rotate(90deg); }
 details.set-row .help { margin: 0; padding: 0 12px 12px; }
+.sec-form { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
+.sec-form input {
+  min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--page); color: var(--text); font-size: 16px; letter-spacing: 0.08em;
+}
+.sec-form .set-btn { align-self: flex-start; }
+.sec-form small { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.sec-form small.err { color: var(--danger); }
+.sec-form small.ok { color: var(--accent); }
+.trust { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.trust:last-child { border-bottom: 0; }
+.trust .set-l { flex: 1; }
+.trust-del { border: 0; background: none; color: var(--danger); font-size: 13px; font-weight: 600; padding: 8px 4px; cursor: pointer; }
 
 /* Clipboard */
 .clip-box {
@@ -710,6 +724,31 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
       </details>
     </div>
 
+    <div class="set-cap">Keamanan</div>
+    <div class="set-group">
+      <label class="set-row" for="sApprove">
+        <span class="set-l">Setujui perangkat baru di laptop<small>Perangkat yang belum pernah tersambung harus diizinkan (Yes) di layar laptop.</small></span>
+        <input type="checkbox" class="sw" id="sApprove">
+      </label>
+      <details class="set-row how" id="pinBox">
+        <summary><span class="set-l">Ganti PIN</span><span class="chev">›</span></summary>
+        <div class="sec-form">
+          <input id="pinOld" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="PIN lama" autocomplete="off">
+          <input id="pinNew" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="PIN baru (8–12 angka)" autocomplete="off">
+          <input id="pinNew2" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="Ulangi PIN baru" autocomplete="off">
+          <button class="set-btn" id="pinSave" type="button">Simpan PIN baru</button>
+          <small id="pinMsg">Perangkat lain yang sedang tersambung akan diputus dan harus memakai PIN baru.</small>
+        </div>
+      </details>
+      <details class="set-row how" id="trustBox">
+        <summary><span class="set-l">Perangkat tepercaya<small id="trustCount"></small></span><span class="chev">›</span></summary>
+        <div class="sec-form">
+          <div id="trustList"></div>
+          <small>Perangkat yang dihapus langsung diputus. Kalau PIN-nya diketahui orang lain, ganti juga PIN.</small>
+        </div>
+      </details>
+    </div>
+
     <div class="set-cap">Koneksi</div>
     <div class="set-group">
       <div class="set-row">
@@ -796,7 +835,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || S.authed || S.denied) return;
   if (S.ws && S.ws.readyState <= 1) return;  // masih mencoba / sudah tersambung
   const pin = S.pin || store.get('pin', '');
-  if (pin) { $('#loginMsg').textContent = 'Menghubungkan…'; connect(pin); }
+  if (pin) { loginMsg('Menghubungkan…'); connect(pin); }
 });
 
 function connect(pin) {
@@ -806,7 +845,7 @@ function connect(pin) {
   const ws = S.peerId ? new P2PSocket(S.peerId) : new WebSocket(`${proto}//${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
   S.ws = ws;
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', pin }));
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', pin, dev: devToken(), name: DEV_NAME }));
   ws.onmessage = e => {
     S.bytes += typeof e.data === 'string' ? e.data.length : e.data.byteLength;  // pemakaian data
     if (typeof e.data === 'string') {
@@ -849,13 +888,24 @@ function connect(pin) {
       } else if (m.t === 'mon') {
         S.mons = m.mons || []; S.monSel = m.mi; S.monCur = m.cur;
         renderMonitors();
+      } else if (m.t === 'sec') {
+        renderSecurity(m);
+      } else if (m.t === 'pinres') {
+        onPinResult(m);
+      } else if (m.t === 'wait') {
+        loginMsg('Menunggu persetujuan di laptop… (paling lama 30 detik)');
+      } else if (m.t === 'rejected' || m.t === 'bye') {
+        S.denied = true; S.wantConnected = false;
+        showLogin(m.msg || 'Koneksi ditolak laptop.');
       } else if (m.t === 'denied') {
         S.denied = true; S.wantConnected = false;
-        showLogin('PIN salah. Periksa PIN di jendela server lalu coba lagi.');
+        showLogin('PIN salah. Periksa PIN laptop lalu coba lagi.');
       } else if (m.t === 'locked') {
         S.denied = true; S.wantConnected = false;
         const menit = Math.max(1, Math.ceil((m.s || 60) / 60));
-        showLogin(`Terlalu banyak PIN salah. Login dikunci, coba lagi dalam ${menit} menit.`);
+        showLogin(m.new
+          ? `Terlalu banyak PIN salah dari perangkat baru. Login perangkat baru dikunci ${menit} menit; perangkat yang pernah tersambung tetap bisa masuk.`
+          : `Terlalu banyak PIN salah dari perangkat ini. Coba lagi dalam ${menit} menit.`);
       }
       return;
     }
@@ -892,11 +942,18 @@ function showApp() {
   layoutKb();
 }
 
+// Pesan di layar masuk: abu-abu untuk keterangan, merah untuk kesalahan.
+function loginMsg(text, err) {
+  const el = $('#loginMsg');
+  el.textContent = text || '';
+  el.classList.toggle('err', !!err);
+}
+
 function showLogin(msg) {
   saveThumb();   // simpan tampilan layar terakhir sebelum kembali ke daftar perangkat
   document.body.classList.add('hidden-app');
   $('#login').classList.remove('hidden');
-  $('#loginMsg').textContent = msg || '';
+  loginMsg(msg, true);
   $('#connectBtn').disabled = false;
   S.connectingKey = '';
   renderDevices();
@@ -917,6 +974,8 @@ function rememberDevice(m, pin) {
   const key = devKey(m, !!S.peerId);
   let d = devices.find(x => x.key === key);
   if (!d) { d = { key, thumb: '' }; devices.unshift(d); }
+  if (m.dev) d.tok = m.dev;   // token "perangkat tepercaya" dari laptop ini
+  else if (!d.tok) d.tok = devToken();
   Object.assign(d, {
     name: m.host || d.name || 'Laptop', pid: m.pid || d.pid || '', pin,
     via: S.peerId ? 'id' : 'local', host: S.peerId ? (d.host || '') : location.host, last: Date.now(),
@@ -928,6 +987,12 @@ function rememberDevice(m, pin) {
   clearTimeout(S.thumbFirst); clearInterval(S.thumbTimer);
   S.thumbFirst = setTimeout(saveThumb, 4000);
   S.thumbTimer = setInterval(saveThumb, 60000);
+}
+// Token perangkat tepercaya untuk laptop yang sedang dituju (lewat ID atau alamat ini).
+function devToken() {
+  const d = S.peerId ? devices.find(x => x.pid === S.peerId)
+                     : devices.find(x => x.host === location.host);
+  return (d && d.tok) || '';
 }
 function saveThumb() {
   if (!S.authed || !S.devKey || !S.img) return;
@@ -993,9 +1058,9 @@ function connectDevice(d) {
   S.peerId = viaId ? d.pid : ''; store.set('peerId', S.peerId);
   $('#peerId').value = S.peerId.replace(/(\d{3})(?=\d)/g, '$1 ');
   $('#pin').value = d.pin || '';
-  if (!d.pin) { $('#loginMsg').textContent = 'Isi PIN untuk ' + d.name + '.'; $('#pin').focus(); return; }
+  if (!d.pin) { loginMsg('Isi PIN untuk ' + d.name + '.'); $('#pin').focus(); return; }
   S.connectingKey = d.key;
-  $('#loginMsg').textContent = 'Menghubungkan ke ' + d.name + '…';
+  loginMsg('Menghubungkan ke ' + d.name + '…');
   renderDevices();
   connect(d.pin);
 }
@@ -1004,11 +1069,11 @@ $('#loginForm').addEventListener('submit', e => {
   e.preventDefault();
   const pin = $('#pin').value.trim();
   const pid = $('#peerId').value.replace(/\D/g, '');
-  if (STANDALONE && pid.length !== 9) { $('#loginMsg').textContent = 'Isi ID komputer (9 angka) terlebih dahulu.'; return; }
-  if (pid && pid.length !== 9) { $('#loginMsg').textContent = 'ID komputer harus 9 angka.'; return; }
-  if (!pin) { $('#loginMsg').textContent = 'Isi PIN terlebih dahulu.'; return; }
+  if (STANDALONE && pid.length !== 9) { loginMsg('Isi ID komputer (9 angka) terlebih dahulu.', true); return; }
+  if (pid && pid.length !== 9) { loginMsg('ID komputer harus 9 angka.', true); return; }
+  if (!pin) { loginMsg('Isi PIN terlebih dahulu.', true); return; }
   S.peerId = pid; store.set('peerId', pid);
-  $('#loginMsg').textContent = pid ? 'Menghubungkan lewat ID…' : '';
+  loginMsg(pid ? 'Menghubungkan lewat ID…' : '');
   $('#connectBtn').disabled = true;
   connect(pin);
 });
@@ -1025,6 +1090,61 @@ const LINK_ID = (new URLSearchParams(location.search).get('id') || '').replace(/
 // Halaman dibuka dari luar laptop (misalnya GitHub Pages): wajib pakai ID.
 const STANDALONE = /github\.io$/.test(location.hostname) || location.protocol === 'file:'
   || new URLSearchParams(location.search).has('id');
+
+/* ---------- Keamanan: persetujuan, perangkat tepercaya, ganti PIN ---------- */
+const PIN_HINT = $('#pinMsg').textContent;
+function pinMsg(text, kind) {
+  const el = $('#pinMsg');
+  el.textContent = text;
+  el.className = kind || '';
+}
+function renderSecurity(m) {
+  $('#sApprove').checked = !!m.approve;
+  $('#pinBox').style.display = m.pinChange ? '' : 'none';   // PIN dari start.bat: tidak bisa diganti
+  const devs = m.devices || [];
+  $('#trustCount').textContent = devs.length + ' perangkat';
+  const list = $('#trustList');
+  list.textContent = '';
+  for (const d of devs) {
+    const row = document.createElement('div'); row.className = 'trust';
+    const info = document.createElement('span'); info.className = 'set-l';
+    info.textContent = d.name + (d.me ? ' (perangkat ini)' : '');
+    const when = document.createElement('small'); when.textContent = 'Terakhir: ' + whenText(d.last * 1000);
+    info.append(when);
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'trust-del'; del.textContent = 'Hapus';
+    del.addEventListener('click', () => {
+      const q = d.me
+        ? 'Hapus perangkat ini dari daftar tepercaya? Koneksi akan diputus.'
+        : `Hapus "${d.name}" dari daftar tepercaya? Kalau sedang tersambung, koneksinya diputus.`;
+      if (confirm(q)) send({ t: 'devdel', id: d.id });
+    });
+    row.append(info, del);
+    list.append(row);
+  }
+}
+$('#sApprove').addEventListener('change', e => send({ t: 'secset', approve: e.target.checked }));
+$('#pinSave').addEventListener('click', () => {
+  const old = $('#pinOld').value.trim(), pin1 = $('#pinNew').value.trim(), pin2 = $('#pinNew2').value.trim();
+  if (!old) return pinMsg('Isi PIN lama.', 'err');
+  if (!/^\d{8,12}$/.test(pin1)) return pinMsg('PIN baru harus 8 sampai 12 angka.', 'err');
+  if (pin1 !== pin2) return pinMsg('Ulangan PIN baru tidak sama.', 'err');
+  if (pin1 === old) return pinMsg('PIN baru sama dengan PIN lama.', 'err');
+  S.pendingPin = pin1;
+  $('#pinSave').disabled = true;
+  pinMsg('Menyimpan…');
+  send({ t: 'pinset', old, new: pin1 });
+});
+function onPinResult(m) {
+  $('#pinSave').disabled = false;
+  if (!m.ok) return pinMsg(m.msg || 'Gagal mengganti PIN.', 'err');
+  S.pin = S.pendingPin; store.set('pin', S.pin);
+  const d = devices.find(x => x.key === S.devKey);
+  if (d) { d.pin = S.pin; saveDevices(); }
+  ['#pinOld', '#pinNew', '#pinNew2'].forEach(s => { $(s).value = ''; });
+  pinMsg('PIN baru tersimpan ✓ Catat PIN ini baik-baik.', 'ok');
+  setTimeout(() => pinMsg(PIN_HINT), 8000);
+}
 
 // Bagikan link berisi ID laptop ini (tanpa PIN), misalnya lewat WhatsApp.
 $('#shareBtn').addEventListener('click', async () => {
@@ -2536,6 +2656,11 @@ const row = s => [...s].map(letter);
 
 // Nama perangkat ini untuk label ("⤵ iPad", "⤵ HP", ...).
 const DEV = /Android/i.test(navigator.userAgent) ? 'HP' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'iPad';
+// Nama perangkat ini di daftar "Perangkat tepercaya" laptop.
+const DEV_NAME = /Android/i.test(navigator.userAgent) ? (/Mobile/.test(navigator.userAgent) ? 'HP Android' : 'Tablet Android')
+  : /iPhone|iPad/.test(navigator.userAgent) ? DEV
+  : /Windows/.test(navigator.userAgent) ? 'Komputer Windows'
+  : /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad' : 'Komputer';
 
 // Keyboard laptop lengkap (tablet, atau HP dalam posisi miring): 60 kolom per baris.
 const LAYOUT_FULL = [
@@ -2926,7 +3051,7 @@ if (savedPin) {
   $('#pin').value = savedPin;
   if (!STANDALONE || S.peerId) connect(savedPin);
 } else if (LINK_ID.length === 9) {
-  $('#loginMsg').textContent = 'ID sudah terisi. Masukkan PIN dari pemilik laptop, lalu ketuk Hubungkan.';
+  loginMsg('ID sudah terisi. Masukkan PIN dari pemilik laptop, lalu ketuk Hubungkan.');
 }
 layoutKb();
 })();
