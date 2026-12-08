@@ -1,0 +1,2935 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CLAY">
+<link rel="manifest" href="static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="static/apple-touch-icon.png?v=pixel">
+<link rel="icon" type="image/png" sizes="64x64" href="static/favicon.png?v=pixel">
+<link rel="icon" type="image/png" sizes="192x192" href="static/icon-192.png?v=pixel">
+<meta name="theme-color" content="#1a1f27">
+<title>CLAY</title>
+<style>
+:root {
+  --page: #e9ecf1;
+  --panel: rgba(255, 255, 255, 0.94);
+  --text: #18202b;
+  --muted: #5e6877;
+  --cap: #f7f8fa;
+  --cap-edge: #c9cfd8;
+  --accent: #2f5bea;
+  --accent-text: #ffffff;
+  --danger: #c93c3c;
+  --line: rgba(24, 32, 43, 0.12);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1a1f27;
+    --panel: rgba(36, 42, 52, 0.94);
+    --text: #e7ebf1;
+    --muted: #96a0ae;
+    --cap: #2f3642;
+    --cap-edge: #1b2028;
+    --accent: #6d8dff;
+    --accent-text: #0d1430;
+    --danger: #f07a7a;
+    --line: rgba(255, 255, 255, 0.1);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; background: #000; color: var(--text);
+  font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Tata letak: layar laptop di atas, keyboard di bawah (seperti laptop terbuka) */
+:root { --sab: env(safe-area-inset-bottom, 0px); }
+body.kb-on { --sab: 0px; }
+#app {
+  position: fixed; inset: 0; display: flex; flex-direction: column; background: #000;
+  padding-top: env(safe-area-inset-top, 0px);  /* jangan tertutup status bar iPad */
+}
+/* Tanpa overflow:hidden supaya panel pengaturan boleh menjorok ke atas keyboard */
+#stage { position: relative; flex: 1 1 auto; min-height: 0; z-index: 2; }
+#screen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* Tombol bergaya tuts keyboard */
+.cap {
+  min-height: 42px; min-width: 42px; padding: 0 12px;
+  border: 1px solid var(--line); border-bottom: 3px solid var(--cap-edge);
+  border-radius: 9px; background: var(--cap); font-weight: 600; font-size: 14px;
+  white-space: nowrap; cursor: pointer; touch-action: manipulation;
+}
+.cap:active { transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; }
+.cap.on { background: var(--accent); color: var(--accent-text); border-bottom-color: color-mix(in srgb, var(--accent) 60%, #000); }
+.cap.wide { padding: 0 16px; }
+
+/* Layar masuk */
+#login {
+  position: fixed; inset: 0; background: var(--page); display: flex; align-items: center; justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  -webkit-user-select: text; user-select: text;
+}
+#login.hidden { display: none; }
+.login-box { width: 100%; max-width: 380px; margin: auto 0; }
+#login { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* Daftar perangkat terakhir: kartu dengan cuplikan layar */
+.login-box:has(#devBox:not([hidden])) { max-width: 560px; }
+#devBox[hidden], #newTitle[hidden] { display: none; }
+.dev-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 18px 2px 10px; }
+.dev-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.dev { position: relative; }
+.dev-main {
+  display: flex; flex-direction: column; width: 100%; padding: 0; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--cap);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); touch-action: manipulation;
+}
+.dev-main:active { transform: scale(0.98); }
+.dev-shot {
+  aspect-ratio: 16 / 10; background: #10141b; display: flex; align-items: center; justify-content: center;
+  font-size: 34px; overflow: hidden;
+}
+.dev-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dev-name { font-size: 14px; font-weight: 700; padding: 8px 10px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-meta { font-size: 12px; color: var(--muted); padding: 2px 10px 9px; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev.busy .dev-main { outline: 2px solid var(--accent); }
+.dev.busy .dev-shot::after {
+  content: 'Menghubungkan…'; position: absolute; inset: 0 0 auto 0; aspect-ratio: 16 / 10;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 13px; font-weight: 600;
+}
+.dev-del {
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; padding: 0;
+  background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 12px; cursor: pointer;
+}
+.login-box h1 { font-size: 30px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
+.login-box p { margin: 0 0 22px; color: var(--muted); }
+#pin {
+  width: 100%; height: 64px; text-align: center; font-size: 30px; letter-spacing: 0.35em; font-weight: 700;
+  font-variant-numeric: tabular-nums; border-radius: 12px; background: var(--cap);
+  border: 1px solid var(--line); border-bottom: 4px solid var(--cap-edge); padding: 0 0 0 0.35em;
+}
+#connectBtn { width: 100%; margin-top: 14px; min-height: 52px; font-size: 16px; }
+.id-input {
+  width: 100%; height: 52px; margin-bottom: 10px; text-align: center; font-size: 22px; font-weight: 600;
+  letter-spacing: 0.12em; font-variant-numeric: tabular-nums; border-radius: 12px; background: var(--cap);
+  border: 1px solid var(--line); border-bottom: 4px solid var(--cap-edge);
+}
+.id-input::placeholder { font-size: 15px; letter-spacing: 0; font-weight: 400; }
+#loginMsg { min-height: 22px; margin-top: 12px; color: var(--danger); font-size: 14px; }
+.hint { margin-top: 18px; color: var(--muted); font-size: 13px; }
+
+/* ---------- Laci menu di sisi kanan (geser dari tepi kanan ke dalam, seperti AnyDesk) ---------- */
+/* Jalur tipis di tepi kanan layar: tempat jari mulai menggeser */
+#edgeZone {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 18px; z-index: 4;
+  display: flex; align-items: center; justify-content: flex-end;
+  touch-action: none; cursor: pointer;
+}
+/* Gagang kecil supaya kelihatan ada laci di situ */
+#edgeTab {
+  width: 6px; height: 56px; margin-right: 3px; border-radius: 3px;
+  background: rgba(255, 255, 255, 0.38); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.2s, height 0.2s;
+}
+#edgeZone.on #edgeTab { background: var(--accent); }
+/* Ada pembaruan: gagang berwarna dan sedikit lebih panjang */
+#edgeZone.has-update #edgeTab { background: var(--accent); height: 72px; }
+#scrim {
+  position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.35);
+  opacity: 0; pointer-events: none; transition: opacity 0.22s ease-out;
+}
+#scrim.show { opacity: 1; pointer-events: auto; }
+#drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 21;
+  width: min(340px, 88vw); display: flex; flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  background: var(--panel); border-left: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.3);
+  transform: translateX(105%); transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  touch-action: pan-y;
+}
+#drawer.open { transform: none; }
+#drawer.drag { transition: none; }
+@media (prefers-reduced-motion: reduce) { #drawer, #scrim { transition: none; } }
+.dv { display: none; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#drawer[data-view="menu"] #menu, #drawer[data-view="settings"] #settings { display: block; }
+.dv-head { display: flex; align-items: center; gap: 8px; margin: 2px 2px 12px; }
+.dv-head h2 { flex: 1; font-size: 17px; margin: 0; }
+.dv-x {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; flex: none;
+  background: var(--cap); color: var(--text); font-size: 15px; cursor: pointer;
+}
+/* Tombol menu berbentuk ubin: ikon di atas, nama di bawah */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 78px; padding: 8px 4px; border-radius: 12px;
+  border: 1px solid var(--line); border-bottom: 3px solid var(--cap-edge); background: var(--cap);
+  font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; cursor: pointer;
+  touch-action: manipulation;
+}
+.tile .ti { font-size: 22px; line-height: 1; }
+.tile.on { background: var(--accent); color: var(--accent-text); border-bottom-color: color-mix(in srgb, var(--accent) 60%, #000); }
+.tile:active { transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; }
+.tile:disabled { opacity: 0.4; cursor: default; transform: none; }
+.menu-label { font-size: 12px; color: var(--muted); margin: 0 2px 6px; }
+#monBox { margin-top: 16px; }
+#monBox[hidden] { display: none; }
+#monList { display: flex; flex-direction: column; gap: 6px; }
+#monList .cap { font-weight: 500; text-align: left; }
+#monList .cap small { color: inherit; opacity: 0.7; font-weight: 400; }
+.menu-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 16px; text-align: left; }
+.menu-row .chev { margin-left: auto; color: var(--muted); }
+.hidden-app #edgeZone, .hidden-app #drawer, .hidden-app #scrim { display: none; }
+/* Info FPS & pemakaian data: dipindah dari pojok kiri atas ke menu samping */
+#status { display: none !important; }
+.net { background: var(--cap); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.net-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.net-via { font-size: 13px; font-weight: 600; }
+.net-via::before { content: '●'; color: #3fbf6a; margin-right: 6px; }
+.net-fps {
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: 2px 8px; border-radius: 999px; background: var(--panel);
+}
+.net-speed, .net-use { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.net-speed > div, .net-use > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.net b { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.net-k { font-size: 11px; color: var(--muted); }
+.net-title { margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.net-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+.net-reset {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+  padding: 3px 10px; font-size: 12px; cursor: pointer;
+}
+
+#status {
+  position: absolute; top: 10px; left: 12px; white-space: nowrap;
+  padding: 4px 10px; border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums;
+  background: rgba(0, 0, 0, 0.55); color: #e7ebf1; pointer-events: none;
+}
+#lost {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  padding: 8px 14px; border-radius: 10px; background: var(--danger); color: #fff; font-size: 14px; font-weight: 600;
+  display: none;
+}
+#lost.show { display: block; }
+
+/* Panel clipboard (melayang di atas layar) */
+#clipPanel {
+  position: absolute; right: 26px;
+  top: 12px; max-height: calc(100vh - 40px); overflow-y: auto; z-index: 5;
+  width: min(360px, calc(100% - 40px)); padding: 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  display: none;
+}
+#clipPanel.open { display: block; }
+#clipPanel h2 { font-size: 16px; margin: 0 0 12px; }
+.clip-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.clip-head h2 { margin: 0 !important; }
+
+/* Pengaturan: daftar baris sederhana (nama di kiri, pilihan di kanan) */
+.set-cap {
+  font-size: 12px; font-weight: 600; color: var(--muted);
+  margin: 16px 4px 6px;
+}
+.dv-head + .set-cap { margin-top: 2px; }
+.set-group { background: var(--cap); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 50px; padding: 8px 12px; margin: 0;
+  border: 0; background: transparent; text-align: left; font-size: 14px; cursor: default;
+}
+.set-row + .set-row { border-top: 1px solid var(--line); }
+label.set-row { cursor: pointer; }
+.set-row.col { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px 12px; }
+.set-row.dim { opacity: 0.45; pointer-events: none; }
+.set-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 500; }
+.set-l small { font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+.set-l small.new { color: var(--accent); font-weight: 600; }
+.set-v { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.set-v.pid { color: var(--text); font-weight: 700; letter-spacing: 0.06em; -webkit-user-select: text; user-select: text; }
+/* Pilihan ringkas: teks di kanan dengan panah, tanpa kotak */
+.set-sel {
+  flex: none; max-width: 55%; min-height: 34px; padding: 0 22px 0 8px; text-align: right; text-align-last: right;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px;
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 9px center, right 5px center; background-size: 4px 4px; background-repeat: no-repeat;
+}
+/* Tombol bersebelahan: satu yang aktif */
+.seg { display: flex; padding: 3px; gap: 3px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.seg button {
+  flex: 1; min-height: 34px; border: 0; border-radius: 8px; background: transparent;
+  font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; touch-action: manipulation;
+}
+.seg button.on { background: var(--accent); color: var(--accent-text); }
+/* Sakelar nyala/mati */
+.sw {
+  flex: none; position: relative; width: 46px; height: 28px; margin: 0;
+  -webkit-appearance: none; appearance: none; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background-color 0.18s;
+}
+.sw::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.18s;
+}
+.sw:checked { background: #34c759; }
+.sw:checked::after { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
+.set-btn {
+  flex: none; min-height: 32px; padding: 0 14px; border-radius: 999px; border: 0;
+  background: var(--accent); color: var(--accent-text); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.set-btn:disabled { opacity: 0.4; cursor: default; }
+.set-row.danger { justify-content: center; color: var(--danger); font-weight: 600; cursor: pointer; }
+details.set-row { display: block; padding: 0; }
+details.set-row summary {
+  display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 8px 12px;
+  list-style: none; cursor: pointer;
+}
+details.set-row summary::-webkit-details-marker { display: none; }
+details.set-row .chev { color: var(--muted); transition: transform 0.18s; }
+details.set-row[open] .chev { transform: rotate(90deg); }
+details.set-row .help { margin: 0; padding: 0 12px 12px; }
+
+/* Clipboard */
+.clip-box {
+  display: block; width: 100%; max-height: 120px; overflow: auto; margin: 0;
+  padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--cap);
+  font-size: 13px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+  -webkit-user-select: text; user-select: text;
+  -webkit-touch-callout: default;  /* izinkan menu "Tempel" saat ditekan lama */
+}
+textarea.clip-box { font-size: 16px; resize: none; min-height: 84px; } /* 16px: iPad tidak zoom otomatis */
+.clip-row { display: flex; gap: 8px; margin-top: 8px; }
+.clip-row .cap { flex: 1; }
+.clip-row .cap:disabled { opacity: 0.45; }
+.clip-gap { margin-top: 16px; }
+#fileBox[hidden] { display: none; }
+a.file-open { display: flex; align-items: center; justify-content: center; flex: 1; text-decoration: none; }
+.clip-toggle { margin: 10px 0 0; }
+#clipMsg { min-height: 20px; margin: 10px 0 0; }
+#clipToast {
+  position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 6;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: min(420px, calc(100% - 24px)); padding: 10px 14px; text-align: left;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); font-size: 13px; cursor: pointer;
+}
+#clipToast[hidden] { display: none; }
+#clipToast span { max-width: 100%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clipToast em { font-style: normal; font-weight: 600; color: var(--accent); }
+.hidden-app #clipToast, .hidden-app #clipPanel { display: none; }
+
+/* Ketik dengan suara */
+/* Tanda mic laptop sedang memakai mic tablet (ketuk untuk mematikan) */
+#micBadge {
+  position: absolute; top: 10px; left: 12px; z-index: 6;
+  padding: 3px 9px; border-radius: 8px; border: 0;
+  background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  cursor: pointer;
+}
+#micBadge[hidden], .hidden-app #micBadge { display: none; }
+
+/* Pil kecil di atas layar */
+#voicePanel {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 7;
+  display: flex; align-items: center; gap: 8px;
+  width: min(460px, calc(100% - 110px)); padding: 5px 5px 5px 12px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+#voicePanel[hidden], .hidden-app #voicePanel, #voicePanel [hidden] { display: none !important; }
+#vpDot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+#voicePanel.listening #vpDot { background: var(--danger); animation: vpPulse 1s ease-in-out infinite; }
+@keyframes vpPulse { 50% { opacity: 0.3; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) { #voicePanel.listening #vpDot { animation: none; } }
+.vp-text {
+  flex: 1; min-width: 0; font-size: 14px; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.vp-text .interim, .vp-text.hint { color: var(--muted); }
+.vp-ic {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0;
+  background: var(--cap); color: var(--text); font-size: 14px; line-height: 1; cursor: pointer;
+}
+/* Mode cadangan: kotak teks dan tombol Kirim, pil melebar ke bawah */
+#voicePanel.box { flex-wrap: wrap; border-radius: 16px; padding: 8px; }
+#voicePanel.box #vpInput { flex: 1 1 100%; order: 5; }
+#voicePanel.box #vpSend { order: 6; margin-left: auto; min-height: 34px; }
+.k.voice svg { width: calc(var(--kh) * 0.42); height: calc(var(--kh) * 0.42); display: block; }
+.k.voice.on { background: var(--danger); color: #fff; }
+.help { font-size: 13px; color: var(--muted); margin: 4px 0 14px; line-height: 1.5; }
+
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; margin-bottom: 14px; cursor: pointer; }
+.toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+/* Titik kecil di tombol Pengaturan kalau ada pembaruan */
+#setBtn.has-update .chev::before { content: '● '; color: var(--accent); }
+
+/* ---------- Keyboard laptop ---------- */
+:root {
+  --deck: #cdd1d7; --deck-edge: #9da3ac;
+  --key: #2b2e34; --key-edge: #101215; --key-text: #f3f4f6; --key-sub: #aab1bc; --key-down: #3d424a;
+  --led: #57e07d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --deck: #262a30; --deck-edge: #14161a;
+    --key: #16181c; --key-edge: #040506; --key-text: #e9ebef; --key-sub: #8e96a2; --key-down: #2b3037;
+  }
+}
+#deck {
+  flex: none; display: none; position: relative;
+  background: linear-gradient(var(--deck), color-mix(in srgb, var(--deck) 86%, #000));
+  padding: 12px 6px calc(10px + env(safe-area-inset-bottom, 0px));
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+/* Garis engsel antara layar dan keyboard */
+#deck::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px;
+  background: linear-gradient(#000, var(--deck-edge));
+}
+body.kb-on #deck { display: block; }
+.hidden-app #deck { display: none !important; }
+#keys {
+  --kh: 48px;
+  display: grid; grid-template-columns: repeat(60, minmax(0, 1fr));
+  grid-template-rows: calc(var(--kh) * 0.62) repeat(5, var(--kh));
+  max-width: 980px; margin: 0 auto;
+}
+.k {
+  position: relative; margin: 3px; padding: 0 4px; min-width: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 7px; background: var(--key); color: var(--key-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 0 var(--key-edge), 0 3px 5px rgba(0, 0, 0, 0.28);
+  font-size: calc(var(--kh) * 0.34); font-weight: 500; line-height: 1;
+  white-space: nowrap; overflow: hidden; cursor: pointer; touch-action: none;
+  transition: transform 50ms ease-out, background-color 50ms ease-out;
+}
+.k.t { font-size: calc(var(--kh) * 0.25); }
+.k.fn { font-size: calc(var(--kh) * 0.22); border-radius: 5px; }
+.k.l { justify-content: flex-start; padding-left: calc(var(--kh) * 0.2); }
+.k.r { justify-content: flex-end; padding-right: calc(var(--kh) * 0.2); }
+.k.dual { flex-direction: column; gap: calc(var(--kh) * 0.06); font-size: calc(var(--kh) * 0.27); }
+.k.dual .up { color: var(--key-sub); font-size: 0.85em; }
+.k.down {
+  transform: translateY(2px); background: var(--key-down);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 var(--key-edge);
+}
+.k.on { background: var(--accent); color: var(--accent-text); }
+.k.on .up { color: inherit; opacity: 0.75; }
+/* Lampu kecil untuk Caps Lock dan modifier yang dikunci */
+.k.lock::after {
+  content: ''; position: absolute; top: calc(var(--kh) * 0.14); left: calc(var(--kh) * 0.16);
+  width: 5px; height: 5px; border-radius: 50%; background: var(--led); box-shadow: 0 0 6px var(--led);
+}
+.k.on.lock::after { background: var(--accent-text); box-shadow: none; }
+/* Keyboard ringkas (HP tegak): 40 kolom, baris atas sedikit lebih pendek */
+#keys.compact {
+  grid-template-columns: repeat(40, minmax(0, 1fr));
+  grid-template-rows: calc(var(--kh) * 0.8) repeat(4, var(--kh));
+  max-width: 640px;
+}
+#keys.compact .k { font-size: calc(var(--kh) * 0.4); border-radius: 8px; }
+#keys.compact .k.t { font-size: calc(var(--kh) * 0.3); }
+#keys.compact .k.fn { font-size: calc(var(--kh) * 0.27); }
+.arrows { display: grid; grid-template-rows: 1fr 1fr; min-width: 0; }
+.arrows .k { margin: 3px 3px 1px; font-size: calc(var(--kh) * 0.24); border-radius: 5px; }
+.arrows .k + .k { margin: 1px 3px 3px; }
+
+/* ---------- Trackpad (sandaran telapak tangan di bawah keyboard) ---------- */
+:root { --pad: #bcc1c8; --pad-hi: #c9cdd3; --pad-line: rgba(0, 0, 0, 0.14); --pad-text: #4a515c; }
+@media (prefers-color-scheme: dark) {
+  :root { --pad: #1b1e23; --pad-hi: #22262c; --pad-line: rgba(255, 255, 255, 0.08); --pad-text: #8e96a2; }
+}
+#padWrap {
+  display: none; position: relative; flex: 1 1 auto; min-height: 0;
+  background: color-mix(in srgb, var(--deck) 86%, #000);
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+body.pad-on #padWrap { display: flex; flex-direction: column; }
+/* Tulisan seperti diukir di badan laptop */
+/* Terang: huruf gelap + kilau putih di bawah (cekung di aluminium perak).
+   Gelap: huruf agak terang + bayangan hitam di atas (cekung di logam gelap). */
+:root { --engrave: rgba(0, 0, 0, 0.32); --engrave-hi: rgba(255, 255, 255, 0.45); --engrave-y: 1px; }
+@media (prefers-color-scheme: dark) {
+  :root { --engrave: rgba(255, 255, 255, 0.3); --engrave-hi: rgba(0, 0, 0, 0.9); --engrave-y: -1px; }
+}
+.engrave {
+  flex: none; margin-top: 8px; text-align: center;
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
+  color: var(--engrave); text-shadow: 0 var(--engrave-y) 0 var(--engrave-hi);
+  pointer-events: none;
+}
+body.pad-on #deck { padding-bottom: 4px; }
+.hidden-app #padWrap { display: none !important; }
+/* Tanpa keyboard, engsel pindah ke atas trackpad */
+body.pad-on:not(.kb-on) #padWrap::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px;
+  background: linear-gradient(#000, var(--deck-edge));
+}
+body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
+#pad {
+  flex: 1; display: flex; flex-direction: column; min-height: 0;
+  width: min(100%, 620px); margin: 0 auto;
+  border-radius: 14px; overflow: hidden;
+  background: linear-gradient(var(--pad-hi), var(--pad));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#padSurface {
+  flex: 1; min-height: 0; touch-action: none; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--pad-text); font-size: 13px; letter-spacing: 0.02em;
+}
+#padSurface span { opacity: 0.55; pointer-events: none; }
+#padBtns { display: flex; flex: none; height: clamp(44px, 9vh, 64px); border-top: 1px solid var(--pad-line); }
+#padBtns button {
+  flex: 1; border: 0; background: transparent; color: var(--pad-text);
+  font-size: 13px; font-weight: 600; cursor: pointer; touch-action: none;
+}
+#padBtns button + button { border-left: 1px solid var(--pad-line); }
+#padBtns button.down { background: rgba(0, 0, 0, 0.12); }
+
+#kbd {
+  position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0;
+  font-size: 16px; border: 0; padding: 0; resize: none; background: transparent;
+}
+</style>
+</head>
+<body class="hidden-app">
+
+<div id="app">
+<div id="stage">
+<canvas id="screen"></canvas>
+
+<div id="status">Menghubungkan…</div>
+<button id="micBadge" type="button" hidden aria-label="Mic ke laptop aktif. Ketuk untuk mematikan">● MIC</button>
+<div id="lost">Koneksi terputus. Mencoba lagi…</div>
+
+<!-- Tepi kanan: geser ke kiri (atau ketuk gagangnya) untuk membuka menu -->
+<div id="edgeZone" role="button" tabindex="0" aria-label="Buka menu" aria-controls="drawer" aria-expanded="false">
+  <div id="edgeTab"></div>
+</div>
+
+<button id="clipToast" type="button" hidden>
+  <b id="clipToastTitle">Laptop menyalin teks</b>
+  <span id="clipPrev"></span>
+  <em id="clipToastHint">Ketuk untuk salin ke iPad</em>
+</button>
+
+<div id="voicePanel" role="status" aria-label="Ketik dengan suara" hidden>
+  <span id="vpDot" aria-hidden="true"></span>
+  <div id="vpText" class="vp-text">Bicara…</div>
+  <button class="vp-ic" id="vpEnter" type="button" aria-label="Enter">⏎</button>
+  <button class="vp-ic" id="vpClose" type="button" aria-label="Selesai">✕</button>
+  <!-- Mode cadangan (dikte lewat keyboard bawaan) -->
+  <textarea id="vpInput" class="clip-box" rows="2" hidden
+    placeholder="Ketuk di sini, lalu ikon 🎤 di keyboard iPad" autocapitalize="sentences"></textarea>
+  <button class="cap on" id="vpSend" type="button" hidden>Kirim</button>
+</div>
+
+<div id="clipPanel" role="dialog" aria-label="Clipboard">
+  <div class="clip-head"><h2>Clipboard</h2><button class="dv-x" id="clipClose" type="button" aria-label="Tutup">✕</button></div>
+  <div class="menu-label">Dari laptop</div>
+  <div id="clipFrom" class="clip-box">Belum ada teks. Salin sesuatu di laptop, atau ketuk Ambil.</div>
+  <div class="clip-row">
+    <button class="cap" id="clipFetch" type="button">Ambil dari laptop</button>
+    <button class="cap on" id="clipCopy" type="button" disabled>Salin ke iPad</button>
+  </div>
+  <div id="fileBox" hidden>
+    <div class="menu-label clip-gap">Gambar / file dari laptop</div>
+    <div id="fileInfo" class="clip-box"></div>
+    <div class="clip-row"><a class="cap on file-open" id="fileOpen" target="_blank" rel="noopener">Buka / unduh</a></div>
+  </div>
+  <div class="menu-label clip-gap">Ke laptop</div>
+  <textarea id="clipTo" class="clip-box" rows="4" placeholder="Ketuk lama di sini lalu pilih Tempel (Paste)" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  <label class="toggle clip-toggle" for="clipPaste">Langsung tempel (Ctrl+V) di laptop <input type="checkbox" id="clipPaste"></label>
+  <div class="clip-row">
+    <button class="cap" id="clipDevPaste" type="button" hidden>Tempel dari iPad</button>
+    <button class="cap on" id="clipSend" type="button">Kirim ke laptop</button>
+  </div>
+  <div id="clipMsg" class="help" role="status"></div>
+</div>
+
+</div><!-- #stage -->
+
+<div id="deck" role="group" aria-label="Keyboard laptop">
+  <div id="keys"></div>
+</div>
+
+<div id="padWrap">
+  <div id="pad">
+    <div id="padSurface" aria-label="Trackpad"><span>Trackpad</span></div>
+    <div id="padBtns">
+      <button type="button" id="padL" aria-label="Klik kiri">Klik kiri</button>
+      <button type="button" id="padR" aria-label="Klik kanan">Klik kanan</button>
+    </div>
+  </div>
+  <div class="engrave">Copyright © 2026 Sambarang Production</div>
+</div>
+</div><!-- #app -->
+
+<!-- Laci menu dari sisi kanan -->
+<div id="scrim"></div>
+<aside id="drawer" data-view="menu" aria-label="Menu CLAY" aria-hidden="true">
+  <div id="menu" class="dv" role="menu" aria-label="Menu">
+    <div class="dv-head">
+      <h2>Menu</h2>
+      <button class="dv-x" id="drawerClose" type="button" aria-label="Tutup menu">✕</button>
+    </div>
+    <section class="net" aria-label="Info koneksi dan pemakaian data">
+      <div class="net-top">
+        <span class="net-via" id="niVia">–</span>
+        <span class="net-fps" id="niFps">–</span>
+      </div>
+      <div class="net-speed">
+        <div><span class="net-k">↓ Masuk</span><b id="niDown">0 B/s</b></div>
+        <div><span class="net-k">↑ Keluar</span><b id="niUp">0 B/s</b></div>
+        <div><span class="net-k">Per jam</span><b id="niHour">menghitung…</b></div>
+      </div>
+      <div class="net-k net-title">Pemakaian data internet</div>
+      <div class="net-use">
+        <div><span class="net-k">Sesi ini</span><b id="niSession">0 B</b></div>
+        <div><span class="net-k">Hari ini</span><b id="niToday">0 B</b></div>
+        <div><span class="net-k">Bulan ini</span><b id="niMonth">0 B</b></div>
+      </div>
+      <div class="net-foot">
+        <span>Dihitung di perangkat ini, perkiraan.</span>
+        <button type="button" class="net-reset" id="niReset">Reset</button>
+      </div>
+    </section>
+    <div class="tiles">
+      <button class="tile" id="kbBtn" role="menuitemcheckbox"><span class="ti">⌨︎</span><span class="tl">Keyboard</span></button>
+      <button class="tile" id="modeBtn" role="menuitem"><span class="ti">🖱</span><span class="tl">Trackpad</span></button>
+      <button class="tile" id="zoomBtn" role="menuitem"><span class="ti">🔍</span><span class="tl">Ukuran asli</span></button>
+      <button class="tile" id="audioBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🔈</span><span class="tl">Suara laptop</span></button>
+      <button class="tile" id="micBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🎙</span><span class="tl">Mic ke laptop</span></button>
+      <button class="tile" id="voiceBtn" role="menuitem"><span class="ti">🎤</span><span class="tl">Ketik suara</span></button>
+      <button class="tile" id="clipBtn" role="menuitem"><span class="ti">📋</span><span class="tl">Clipboard</span></button>
+      <button class="tile" id="pasteDevBtn" role="menuitem"><span class="ti">⤵</span><span class="tl">Tempel dari iPad</span></button>
+      <button class="tile" id="sendFileBtn" role="menuitem"><span class="ti">📤</span><span class="tl">Kirim file</span></button>
+    </div>
+    <div id="monBox" hidden>
+      <div class="menu-label">Layar yang ditampilkan</div>
+      <div id="monList"></div>
+    </div>
+    <button class="cap menu-row" id="setBtn" role="menuitem"><span>⚙︎</span> Pengaturan <span class="chev">›</span></button>
+  </div>
+
+  <div id="settings" class="dv" role="dialog" aria-label="Pengaturan">
+    <div class="dv-head">
+      <button class="dv-x" id="setBack" type="button" aria-label="Kembali ke menu">‹</button>
+      <h2>Pengaturan</h2>
+      <button class="dv-x" id="setClose" type="button" aria-label="Tutup">✕</button>
+    </div>
+
+    <div class="set-cap">Layar</div>
+    <div class="set-group">
+      <div class="set-row col">
+        <span class="set-l">Kualitas layar</span>
+        <div class="seg" id="sView" role="radiogroup" aria-label="Kualitas layar">
+          <button type="button" data-v="hemat">Hemat data</button>
+          <button type="button" data-v="seimbang">Seimbang</button>
+          <button type="button" data-v="tajam">Tajam</button>
+        </div>
+      </div>
+      <div class="set-row col">
+        <span class="set-l">Kecepatan kursor</span>
+        <div class="seg" id="sSpeed" role="radiogroup" aria-label="Kecepatan kursor">
+          <button type="button" data-v="0.7">Pelan</button>
+          <button type="button" data-v="1">Sedang</button>
+          <button type="button" data-v="1.6">Cepat</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="set-cap">Suara</div>
+    <div class="set-group">
+      <label class="set-row" for="sSoundStyle">
+        <span class="set-l">Suara ketikan</span>
+        <select id="sSoundStyle" class="set-sel">
+          <option value="off">Mati</option>
+          <option value="laptop">Laptop</option>
+          <option value="mech">Mekanik</option>
+          <option value="type">Mesin tik</option>
+          <option value="soft">Lembut</option>
+          <option value="pop">Gelembung</option>
+          <option value="retro">Retro 8-bit</option>
+        </select>
+      </label>
+      <div class="set-row col" id="sVolRow">
+        <span class="set-l">Volume ketikan</span>
+        <div class="seg" id="sVol" role="radiogroup" aria-label="Volume ketikan">
+          <button type="button" data-v="40">Pelan</button>
+          <button type="button" data-v="70">Sedang</button>
+          <button type="button" data-v="100">Keras</button>
+        </div>
+      </div>
+      <label class="set-row" for="sAudioHQ">
+        <span class="set-l">Suara laptop jernih<small>Stereo, untuk musik. Lebih boros kuota.</small></span>
+        <input type="checkbox" class="sw" id="sAudioHQ">
+      </label>
+      <label class="set-row" for="sVoiceLang">
+        <span class="set-l">Bahasa ketik suara</span>
+        <select id="sVoiceLang" class="set-sel">
+          <option value="id-ID">Indonesia</option>
+          <option value="en-US">English</option>
+          <option value="ar-SA">العربية</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="set-cap">Lainnya</div>
+    <div class="set-group">
+      <label class="set-row" for="sClipNotify">
+        <span class="set-l">Kabari saat laptop menyalin teks</span>
+        <input type="checkbox" class="sw" id="sClipNotify">
+      </label>
+      <details class="set-row how">
+        <summary><span class="set-l">Cara pakai gerakan jari</span><span class="chev">›</span></summary>
+        <p class="help">Geser 1 jari: gerakkan kursor. Ketuk: klik. Ketuk 2 jari: klik kanan. Geser 2 jari: scroll. Cubit: perbesar. Tahan lalu geser: drag. Ketuk 3 jari: keyboard bawaan iPad (dikte, emoji). Geser dari tepi kanan: buka menu.<br><br>
+        Ctrl, Alt, Shift: ketuk sekali untuk tombol berikutnya, ketuk dua kali untuk mengunci. ⊞ Win: ketuk untuk menu Start, tahan sebentar untuk kombinasi (misalnya Win+D).</p>
+      </details>
+    </div>
+
+    <div class="set-cap">Koneksi</div>
+    <div class="set-group">
+      <div class="set-row">
+        <span class="set-l">ID komputer <span id="pidText" class="set-v pid">–</span>
+          <small>Bagikan link CLAY berisi ID ini ke iPad/HP lain. PIN tidak ikut dibagikan.</small></span>
+        <button class="set-btn" id="shareBtn" type="button" disabled>Bagikan</button>
+      </div>
+      <div class="set-row">
+        <span class="set-l">Pembaruan<small id="updStatus">Memeriksa…</small></span>
+        <button class="set-btn" id="updBtn" type="button">Perbarui</button>
+      </div>
+      <button class="set-row danger" id="disconnectBtn" type="button">Putuskan koneksi</button>
+    </div>  </div>
+</aside>
+
+<div id="login">
+  <form class="login-box" id="loginForm" autocomplete="off">
+    <h1>CLAY</h1>
+    <section id="devBox" hidden aria-label="Perangkat terakhir">
+      <div class="dev-title">Perangkat terakhir</div>
+      <div id="devList" class="dev-list"></div>
+    </section>
+    <div class="dev-title" id="newTitle" hidden>Sambung ke perangkat lain</div>
+    <p id="loginIntro">Masukkan ID komputer dan PIN laptop Anda.</p>
+    <input id="peerId" class="id-input" inputmode="numeric" pattern="[0-9 ]*" maxlength="11"
+      placeholder="ID komputer (9 angka)" aria-label="ID komputer" autocomplete="off">
+    <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="••••••" aria-label="PIN" autocomplete="one-time-code">
+    <button class="cap on" id="connectBtn" type="submit">Hubungkan</button>
+    <div id="loginMsg" role="alert"></div>
+    <div class="hint">Tips: pakai menu Bagikan → Tambah ke Layar Utama agar tampil layar penuh seperti aplikasi.</div>
+  </form>
+</div>
+
+<input type="file" id="filePick" multiple hidden>
+<textarea id="kbd"autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Input keyboard"></textarea>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const canvas = $('#screen');
+const ctx = canvas.getContext('2d');
+const kbd = $('#kbd');
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('rp_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('rp_' + k, JSON.stringify(v)); } catch {} }
+};
+
+const S = {
+  ws: null, authed: false, wantConnected: false, denied: false, pin: '',
+  screenW: 1920, screenH: 1080,
+  cursor: { x: 0, y: 0 }, lastCursor: { x: -1, y: -1 }, cursorHold: 0,
+  img: null, decoding: false, pending: null,
+  zoom: 1, vx: 960, vy: 540,
+  mode: store.get('mode', 'trackpad'),
+  sens: store.get('sens', 1),
+  frames: 0, fps: 0, mw: 1280,
+  kbPortrait: store.get('kbPortrait', true),     // keyboard tampil saat tablet tegak
+  kbLandscape: store.get('kbLandscape', false),  // keyboard tampil saat tablet miring
+  // Gaya suara ketikan: off / laptop / mech / type / soft / pop / retro
+  soundStyle: store.get('soundStyle', store.get('sound', true) ? 'laptop' : 'off'),
+  soundVol: store.get('soundVol', 70),
+  sound: true,
+  audioOn: store.get('audioOn', false),          // dengarkan suara laptop
+  audioQ: store.get('audioQ', 'std'),
+  clipText: '',                                  // teks terakhir dari clipboard laptop
+  clipNotify: store.get('clipNotify', true),
+};
+S.sound = S.soundStyle !== 'off';
+
+/* ---------- Koneksi ---------- */
+function send(o) {
+  if (S.ws && S.ws.readyState === 1 && S.authed) {
+    const s = JSON.stringify(o);
+    S.ws.send(s); S.bytesUp += s.length;
+  }
+}
+
+const NO_SERVER_MSG = 'Tidak bisa terhubung ke laptop. Pastikan Tailscale di iPad menyala (Connected) dan laptop dalam keadaan hidup, lalu ketuk Hubungkan.';
+
+// Kembali ke aplikasi (misalnya setelah menyalakan Tailscale): coba sambung lagi otomatis.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || S.authed || S.denied) return;
+  if (S.ws && S.ws.readyState <= 1) return;  // masih mencoba / sudah tersambung
+  const pin = S.pin || store.get('pin', '');
+  if (pin) { $('#loginMsg').textContent = 'Menghubungkan…'; connect(pin); }
+});
+
+function connect(pin) {
+  S.pin = pin; S.denied = false; S.haveKey = false;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  // Dengan ID: sambungan WebRTC langsung (tanpa Tailscale). Tanpa ID: WebSocket ke alamat ini.
+  const ws = S.peerId ? new P2PSocket(S.peerId) : new WebSocket(`${proto}//${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
+  S.ws = ws;
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', pin }));
+  ws.onmessage = e => {
+    S.bytes += typeof e.data === 'string' ? e.data.length : e.data.byteLength;  // pemakaian data
+    if (typeof e.data === 'string') {
+      const m = JSON.parse(e.data);
+      if (m.t === 'c') {
+        S.cursor.x = m.x; S.cursor.y = m.y; S.cursorHold = performance.now() + 150; requestRender();
+      } else if (m.t === 'ok') {
+        S.authed = true; S.wantConnected = true; S.ut = m.ut || ''; S.retries = 0;
+        if (S.audioOn) send({ t: 'audio', on: true, q: S.audioQ });  // lanjutkan suara setelah tersambung ulang
+        if (MIC.stream) send({ t: 'mic', on: true });                 // lanjutkan mic setelah tersambung ulang
+        // Baru selesai memperbarui: muat ulang supaya tampilan versi baru dipakai.
+        try { if (sessionStorage.getItem('rp_reload')) { sessionStorage.removeItem('rp_reload'); location.reload(); return; } } catch {}
+        showUpdateInfo(m.upd);
+        $('#pidText').textContent = m.pid ? m.pid.replace(/(\d{3})(?=\d)/g, '$1 ') : 'tidak aktif';
+        S.pid = m.pid || ''; S.host = m.host || '';
+        $('#shareBtn').disabled = !S.pid;
+        try {
+          if (sessionStorage.getItem('rp_supnote')) {
+            sessionStorage.removeItem('rp_supnote');
+            notify('CLAY diperbarui ✓', 'Sebagian perbaikan (pengelola layanan) baru berlaku setelah laptop di-restart sekali.', '', 9000);
+          }
+        } catch {}
+        S.screenW = m.w; S.screenH = m.h; S.vx = m.w / 2; S.vy = m.h / 2;
+        store.set('pin', pin);
+        rememberDevice(m, pin);
+        fillSettings(m);
+        showApp();
+      } else if (m.t === 'clip') {
+        onLaptopClip(m);
+      } else if (m.t === 'micres') {
+        onMicResult(m);
+      } else if (m.t === 'updres') {
+        onUpdateResult(m);
+      } else if (m.t === 'clipfile') {
+        onLaptopFile(m);
+      } else if (m.t === 'upack' || m.t === 'updone' || m.t === 'dlstart' || m.t === 'dlend' || m.t === 'dlerr') {
+        onXferMsg(m);
+      } else if (m.t === 'clipok') {
+        clipMsg(m.ok ? 'Terkirim ke laptop ✓' : 'Gagal mengisi clipboard laptop. Coba lagi.');
+      } else if (m.t === 'mon') {
+        S.mons = m.mons || []; S.monSel = m.mi; S.monCur = m.cur;
+        renderMonitors();
+      } else if (m.t === 'denied') {
+        S.denied = true; S.wantConnected = false;
+        showLogin('PIN salah. Periksa PIN di jendela server lalu coba lagi.');
+      } else if (m.t === 'locked') {
+        S.denied = true; S.wantConnected = false;
+        const menit = Math.max(1, Math.ceil((m.s || 60) / 60));
+        showLogin(`Terlalu banyak PIN salah. Login dikunci, coba lagi dalam ${menit} menit.`);
+      }
+      return;
+    }
+    if (isXferChunk(e.data)) onXferChunk(e.data);
+    else if (isAudio(e.data)) onAudio(e.data); else onFrame(e.data);
+  };
+  ws.onclose = () => {
+    const wasAuthed = S.authed;
+    S.authed = false;
+    xferFailAll('Koneksi terputus.');
+    if (S.wantConnected) {
+      S.retries = (S.retries || 0) + (wasAuthed ? 0 : 1);
+      // Setelah beberapa kali gagal, beri petunjuk yang paling sering jadi penyebab.
+      $('#lost').textContent = S.retries >= 3
+        ? 'Belum tersambung ke laptop. Pastikan Tailscale di iPad menyala dan laptop hidup. Mencoba lagi…'
+        : 'Koneksi terputus. Mencoba lagi…';
+      $('#lost').classList.add('show');
+      // Coba cepat di awal (server biasanya bangkit dalam 1-2 detik, misalnya saat
+      // laptop sedang shutdown/restart), lalu melambat supaya tidak boros baterai.
+      const delay = S.retries <= 10 ? 700 : 2000;
+      setTimeout(() => { if (S.wantConnected) connect(S.pin); }, delay);
+    } else if (!wasAuthed && !S.denied && !$('#login').classList.contains('hidden')) {
+      showLogin(ws.failReason || (S.peerId
+        ? 'Tidak bisa tersambung lewat ID. Pastikan ID benar, laptop menyala, dan ada internet.'
+        : NO_SERVER_MSG));
+    }
+  };
+}
+
+function showApp() {
+  $('#login').classList.add('hidden');
+  $('#lost').classList.remove('show');
+  document.body.classList.remove('hidden-app');
+  layoutKb();
+}
+
+function showLogin(msg) {
+  saveThumb();   // simpan tampilan layar terakhir sebelum kembali ke daftar perangkat
+  document.body.classList.add('hidden-app');
+  $('#login').classList.remove('hidden');
+  $('#loginMsg').textContent = msg || '';
+  $('#connectBtn').disabled = false;
+  S.connectingKey = '';
+  renderDevices();
+}
+
+/* ---------- Daftar perangkat yang pernah terhubung (seperti AnyDesk) ----------
+   Disimpan di iPad/HP ini saja: nama komputer, ID, PIN, jalur sambungan, dan
+   cuplikan kecil layar terakhir (diambil dari gambar yang sudah diterima, tanpa kuota). */
+const DEV_MAX = 8;
+let devices = store.get('devices', []);
+if (!Array.isArray(devices)) devices = [];
+const saveDevices = () => {
+  try { store.set('devices', devices); }
+  catch { devices.forEach(d => { d.thumb = ''; }); store.set('devices', devices); }  // penyimpanan penuh: buang gambar
+};
+const devKey = (m, viaId) => m.pid ? 'id:' + m.pid : 'host:' + (viaId ? S.peerId : location.host);
+function rememberDevice(m, pin) {
+  const key = devKey(m, !!S.peerId);
+  let d = devices.find(x => x.key === key);
+  if (!d) { d = { key, thumb: '' }; devices.unshift(d); }
+  Object.assign(d, {
+    name: m.host || d.name || 'Laptop', pid: m.pid || d.pid || '', pin,
+    via: S.peerId ? 'id' : 'local', host: S.peerId ? (d.host || '') : location.host, last: Date.now(),
+  });
+  devices = [d, ...devices.filter(x => x !== d)].slice(0, DEV_MAX);
+  S.devKey = key;
+  saveDevices();
+  // Cuplikan layar: sesaat setelah gambar pertama datang, lalu tiap menit.
+  clearTimeout(S.thumbFirst); clearInterval(S.thumbTimer);
+  S.thumbFirst = setTimeout(saveThumb, 4000);
+  S.thumbTimer = setInterval(saveThumb, 60000);
+}
+function saveThumb() {
+  if (!S.authed || !S.devKey || !S.img) return;
+  const d = devices.find(x => x.key === S.devKey);
+  if (!d) return;
+  try {
+    const w = 320, h = Math.round(w * S.img.height / Math.max(1, S.img.width)) || 180;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(S.img, 0, 0, w, h);
+    d.thumb = c.toDataURL('image/jpeg', 0.6);
+    saveDevices();
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveThumb(); });
+window.addEventListener('pagehide', saveThumb);
+
+function whenText(t) {
+  if (!t) return '';
+  const d = new Date(t), now = new Date();
+  const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
+  if (days === 0) return 'Hari ini ' + jam;
+  if (days === 1) return 'Kemarin ' + jam;
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+function renderDevices() {
+  const box = $('#devList');
+  // Halaman di luar laptop (GitHub Pages dll.) hanya bisa memakai perangkat yang punya ID.
+  const list = devices.filter(d => !STANDALONE || d.pid);
+  $('#devBox').hidden = !list.length;
+  $('#newTitle').hidden = !list.length;
+  box.textContent = '';
+  for (const d of list) {
+    const card = document.createElement('div');
+    card.className = 'dev' + (S.connectingKey === d.key ? ' busy' : '');
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'dev-main';
+    btn.setAttribute('aria-label', `Sambungkan ke ${d.name}`);
+    const shot = document.createElement('div'); shot.className = 'dev-shot';
+    if (d.thumb) { const img = new Image(); img.src = d.thumb; img.alt = ''; shot.append(img); }
+    else shot.innerHTML = '<span aria-hidden="true">🖥</span>';
+    const name = document.createElement('div'); name.className = 'dev-name'; name.textContent = d.name;
+    const meta = document.createElement('div'); meta.className = 'dev-meta';
+    meta.textContent = (d.pid ? d.pid.replace(/(\d{3})(?=\d)/g, '$1 ') : 'Lewat Tailscale') + ' · ' + whenText(d.last);
+    btn.append(shot, name, meta);
+    btn.addEventListener('click', () => connectDevice(d));
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'dev-del'; del.textContent = '✕';
+    del.setAttribute('aria-label', `Hapus ${d.name} dari daftar`);
+    del.addEventListener('click', () => {
+      if (!confirm(`Hapus "${d.name}" dari daftar? PIN yang tersimpan untuk perangkat ini ikut dihapus.`)) return;
+      devices = devices.filter(x => x !== d); saveDevices(); renderDevices();
+    });
+    card.append(btn, del);
+    box.append(card);
+  }
+}
+function connectDevice(d) {
+  if (S.ws && S.ws.readyState <= 1 && !S.authed) return;   // masih mencoba sambungan lain
+  // Lewat ID kalau halaman ini di luar laptop, kalau dulu tersambung lewat ID,
+  // atau kalau perangkat itu bukan laptop yang menyajikan halaman ini.
+  const viaId = !!d.pid && (STANDALONE || d.via === 'id' || (d.host && d.host !== location.host));
+  S.peerId = viaId ? d.pid : ''; store.set('peerId', S.peerId);
+  $('#peerId').value = S.peerId.replace(/(\d{3})(?=\d)/g, '$1 ');
+  $('#pin').value = d.pin || '';
+  if (!d.pin) { $('#loginMsg').textContent = 'Isi PIN untuk ' + d.name + '.'; $('#pin').focus(); return; }
+  S.connectingKey = d.key;
+  $('#loginMsg').textContent = 'Menghubungkan ke ' + d.name + '…';
+  renderDevices();
+  connect(d.pin);
+}
+
+$('#loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const pin = $('#pin').value.trim();
+  const pid = $('#peerId').value.replace(/\D/g, '');
+  if (STANDALONE && pid.length !== 9) { $('#loginMsg').textContent = 'Isi ID komputer (9 angka) terlebih dahulu.'; return; }
+  if (pid && pid.length !== 9) { $('#loginMsg').textContent = 'ID komputer harus 9 angka.'; return; }
+  if (!pin) { $('#loginMsg').textContent = 'Isi PIN terlebih dahulu.'; return; }
+  S.peerId = pid; store.set('peerId', pid);
+  $('#loginMsg').textContent = pid ? 'Menghubungkan lewat ID…' : '';
+  $('#connectBtn').disabled = true;
+  connect(pin);
+});
+// Rapikan tampilan ID saat diketik: "482913077" -> "482 913 077"
+$('#peerId').addEventListener('input', () => {
+  const d = $('#peerId').value.replace(/\D/g, '').slice(0, 9);
+  $('#peerId').value = d.replace(/(\d{3})(?=\d)/g, '$1 ');
+});
+
+/* ---------- Sambungan lewat ID (WebRTC, tanpa Tailscale) ---------- */
+// Alamat publik CLAY (GitHub Pages): bisa dibuka dari iPad/HP mana pun tanpa Tailscale.
+const PUBLIC_URL = 'https://sambarangpro.github.io/clay/';
+const LINK_ID = (new URLSearchParams(location.search).get('id') || '').replace(/\D/g, '');
+// Halaman dibuka dari luar laptop (misalnya GitHub Pages): wajib pakai ID.
+const STANDALONE = /github\.io$/.test(location.hostname) || location.protocol === 'file:'
+  || new URLSearchParams(location.search).has('id');
+
+// Bagikan link berisi ID laptop ini (tanpa PIN), misalnya lewat WhatsApp.
+$('#shareBtn').addEventListener('click', async () => {
+  if (!S.pid) return;
+  const url = PUBLIC_URL + '?id=' + S.pid;
+  const nice = S.pid.replace(/(\d{3})(?=\d)/g, '$1 ');
+  const text = `Kendalikan laptop ${S.host || ''} lewat CLAY.\nID: ${nice}\nPIN diberikan terpisah oleh pemilik laptop.`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'CLAY', text, url }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    notify('Link disalin ✓', 'Tempel di WhatsApp atau pesan lain.', '', 4000);
+  } catch {
+    prompt('Salin link ini:', url);
+  }
+});
+const SIGNAL_URL = 'wss://0.peerjs.com:443/peerjs';
+const STUN = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'];
+const RPX = [82, 80, 88, 49];   // "RPX1": pesan dipecah jadi potongan kecil
+const CHUNK = 15000;
+
+// Meniru WebSocket (send/onmessage/onclose/readyState/bufferedAmount) di atas saluran
+// data WebRTC, sehingga seluruh fitur CLAY lain tetap berjalan tanpa diubah.
+class P2PSocket {
+  constructor(id) {
+    this.readyState = 0; this.binaryType = 'arraybuffer'; this.failReason = '';
+    this.onopen = this.onmessage = this.onclose = null;
+    this._id = String(id).replace(/\D/g, ''); this._msgId = 0; this._parts = new Map();
+    this._enc = new TextEncoder(); this._dec = new TextDecoder();
+    this._start().catch(err => this._fail(err && err.message || 'Sambungan lewat ID gagal.'));
+  }
+  get bufferedAmount() { return this.dc ? this.dc.bufferedAmount : 0; }
+
+  async _start() {
+    const me = 'remotepad-c-' + Math.random().toString(36).slice(2, 12);
+    const sig = this.sig = new WebSocket(`${SIGNAL_URL}?key=peerjs&id=${me}&token=${Math.random().toString(36).slice(2)}&version=1.5.4`);
+    this._beat = setInterval(() => { if (sig.readyState === 1) sig.send('{"type":"HEARTBEAT"}'); }, 5000);
+    this._timer = setTimeout(() => this._fail('Komputer dengan ID itu tidak menjawab. Pastikan ID benar dan laptop menyala.'), 30000);
+    await new Promise((resolve, reject) => {
+      sig.onmessage = e => {
+        const m = JSON.parse(e.data);
+        if (m.type === 'OPEN') resolve();
+        else if (m.type === 'ERROR' || m.type === 'ID-TAKEN') reject(new Error('Server ID menolak: ' + (m.payload && m.payload.msg || m.type)));
+      };
+      sig.onerror = () => reject(new Error('Tidak bisa menghubungi server ID. Periksa internet.'));
+    });
+    const pc = this.pc = new RTCPeerConnection({ iceServers: [{ urls: STUN }] });
+    const dc = this.dc = pc.createDataChannel('remotepad', { ordered: true });
+    dc.binaryType = 'arraybuffer';
+    dc.onopen = () => {
+      clearTimeout(this._timer); clearInterval(this._beat);
+      try { sig.close(); } catch {}
+      this.readyState = 1; if (this.onopen) this.onopen();
+    };
+    dc.onmessage = e => this._recv(e.data);
+    dc.onclose = () => this._fail('');
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') this._fail('Sambungan langsung gagal: jaringan ini membatasi. Coba Wi-Fi lain.');
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    // Kumpulkan semua kandidat alamat dulu (paling lama 2,5 detik), lalu kirim sekaligus.
+    await new Promise(res => {
+      if (pc.iceGatheringState === 'complete') return res();
+      const t = setTimeout(res, 2500);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+    sig.onmessage = async e => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'ANSWER' && m.payload && m.payload.sdp) await pc.setRemoteDescription(m.payload.sdp);
+      else if (m.type === 'EXPIRE') this._fail('Komputer dengan ID itu sedang offline.');
+    };
+    // Server ID (PeerJS) hanya meneruskan pesan yang bentuknya persis seperti library resminya.
+    const cid = 'dc_' + Math.random().toString(36).slice(2, 13);
+    const desc = pc.localDescription;
+    sig.send(JSON.stringify({
+      type: 'OFFER',
+      payload: { sdp: { sdp: desc.sdp, type: desc.type }, type: 'data', connectionId: cid,
+        label: cid, reliable: true, serialization: 'raw' },
+      dst: 'remotepad-' + this._id,
+    }));
+  }
+
+  send(data) {
+    if (this.readyState !== 1) return;
+    const kind = typeof data === 'string' ? 0 : 1;
+    const bytes = kind === 0 ? this._enc.encode(data) : new Uint8Array(data);
+    const count = Math.max(1, Math.ceil(bytes.length / CHUNK));
+    const id = (++this._msgId) >>> 0;
+    for (let i = 0; i < count; i++) {
+      const part = bytes.subarray(i * CHUNK, (i + 1) * CHUNK);
+      const buf = new Uint8Array(13 + part.length);
+      const dv = new DataView(buf.buffer);
+      buf.set(RPX, 0); dv.setUint8(4, kind); dv.setUint32(5, id, true);
+      dv.setUint16(9, i, true); dv.setUint16(11, count, true);
+      buf.set(part, 13);
+      this.dc.send(buf);
+    }
+  }
+
+  _recv(ab) {
+    if (!(ab instanceof ArrayBuffer) || ab.byteLength < 13) return;
+    const dv = new DataView(ab);
+    const kind = dv.getUint8(4), id = dv.getUint32(5, true), idx = dv.getUint16(9, true), count = dv.getUint16(11, true);
+    const body = new Uint8Array(ab, 13);
+    let whole;
+    if (count === 1) whole = body;
+    else {
+      let slot = this._parts.get(id);
+      if (!slot) { slot = { got: 0, parts: new Array(count) }; this._parts.set(id, slot); }
+      if (!slot.parts[idx]) { slot.parts[idx] = body.slice(); slot.got++; }
+      if (slot.got < count) return;
+      this._parts.delete(id);
+      whole = new Uint8Array(slot.parts.reduce((n, p) => n + p.length, 0));
+      let o = 0; for (const p of slot.parts) { whole.set(p, o); o += p.length; }
+    }
+    const data = kind === 0 ? this._dec.decode(whole) : whole.slice().buffer;
+    if (this.onmessage) this.onmessage({ data });
+  }
+
+  close() { this._fail(''); }
+
+  _fail(reason) {
+    if (this.readyState === 3) return;
+    if (reason) this.failReason = reason;
+    this.readyState = 3;
+    clearTimeout(this._timer); clearInterval(this._beat);
+    try { this.dc && this.dc.close(); } catch {}
+    try { this.pc && this.pc.close(); } catch {}
+    try { this.sig && this.sig.close(); } catch {}
+    if (this.onclose) this.onclose({});
+  }
+}
+
+/* ---------- Frame ---------- */
+const decodeBlob = ('createImageBitmap' in window)
+  ? b => createImageBitmap(b)
+  : b => new Promise((res, rej) => {
+      const u = URL.createObjectURL(b); const im = new Image();
+      im.onload = () => { URL.revokeObjectURL(u); res(im); };
+      im.onerror = rej; im.src = u;
+    });
+
+// Layar disusun di kanvas tersembunyi: frame kunci menggambar ulang semuanya,
+// frame biasa hanya menimpa potongan yang berubah (hemat data seperti AnyDesk).
+// Potongan harus diterapkan berurutan, jadi diproses lewat satu rantai Promise.
+const base = document.createElement('canvas');
+const bctx = base.getContext('2d');
+let chain = Promise.resolve();
+S.haveKey = false;
+
+function onFrame(buf) {
+  const b = new Uint8Array(buf, 0, 4);
+  if (!(b[0] === 82 && b[1] === 80 && b[2] === 70 && b[3] === 50)) return;  // bukan "RPF2"
+  const dv = new DataView(buf);
+  const cx = dv.getInt32(4, true), cy = dv.getInt32(8, true);
+  const w = dv.getInt32(12, true), h = dv.getInt32(16, true);
+  const iw = dv.getUint16(20, true), ih = dv.getUint16(22, true);
+  const key = dv.getUint8(24) === 1, n = dv.getUint8(25);
+  const patches = [];
+  let off = 26;
+  for (let i = 0; i < n; i++) {
+    const x = dv.getUint16(off, true), y = dv.getUint16(off + 2, true);
+    const pw = dv.getUint16(off + 4, true), ph = dv.getUint16(off + 6, true);
+    const len = dv.getUint32(off + 8, true);
+    patches.push({ x, y, pw, ph, blob: new Blob([new Uint8Array(buf, off + 12, len)], { type: 'image/jpeg' }) });
+    off += 12 + len;
+  }
+  chain = chain.then(async () => {
+    const bmps = await Promise.all(patches.map(p => decodeBlob(p.blob).catch(() => null)));
+    if (key || base.width !== iw || base.height !== ih) {
+      if (base.width !== iw || base.height !== ih) { base.width = iw; base.height = ih; }
+      if (key) S.haveKey = true;
+    }
+    if (!S.haveKey) return;  // potongan sebelum frame kunci pertama tidak berarti
+    patches.forEach((p, i) => {
+      const bmp = bmps[i]; if (!bmp) return;
+      bctx.drawImage(bmp, p.x, p.y, p.pw, p.ph);
+      if (bmp.close) bmp.close();
+    });
+    if (performance.now() > S.cursorHold) { S.cursor.x = cx; S.cursor.y = cy; }
+    if (w !== S.screenW || h !== S.screenH) {
+      // Ganti layar (misalnya kursor pindah ke layar kedua): atur ulang tampilan.
+      S.screenW = w; S.screenH = h; S.zoom = 1; S.vx = w / 2; S.vy = h / 2;
+      layoutKb();
+    }
+    S.img = base; S.frames++; requestRender();
+  });
+}
+
+/* ---------- Info koneksi & pemakaian data (tampil di menu samping) ---------- */
+// S.bytes / S.bytesUp: data masuk / keluar dalam 1 detik terakhir.
+// Total sesi, hari ini, dan bulan ini disimpan di perangkat ini (localStorage).
+S.bytes = 0; S.bytesUp = 0; S.sessionBytes = 0;
+const USAGE = (() => {
+  const u = store.get('usage', {});
+  return { day: u.day || '', today: u.today || 0, month: u.month || '', monthBytes: u.monthBytes || 0 };
+})();
+const rate = [];   // byte per detik, 60 detik terakhir (untuk perkiraan per jam)
+let usageSaved = 0;
+function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  if (n < 1024 ** 3) return (n / 1024 / 1024).toFixed(n < 100 * 1024 * 1024 ? 1 : 0) + ' MB';
+  return (n / 1024 ** 3).toFixed(2) + ' GB';
+}
+const fmtRate = n => fmtBytes(Math.round(n)) + '/s';
+function countUsage(n) {
+  const now = new Date();
+  const day = now.toLocaleDateString('sv');            // 2026-11-16 (tanggal lokal)
+  const month = day.slice(0, 7);
+  if (USAGE.day !== day) { USAGE.day = day; USAGE.today = 0; }
+  if (USAGE.month !== month) { USAGE.month = month; USAGE.monthBytes = 0; }
+  USAGE.today += n; USAGE.monthBytes += n; S.sessionBytes += n;
+  if (Date.now() - usageSaved > 5000) { usageSaved = Date.now(); store.set('usage', USAGE); }
+}
+window.addEventListener('pagehide', () => store.set('usage', USAGE));
+function renderNetInfo() {
+  const down = S.lastDown || 0, up = S.lastUp || 0;
+  if (!drawerOpen() || drawer.dataset.view !== 'menu') return;
+  const avg = rate.length ? rate.reduce((a, b) => a + b, 0) / rate.length : 0;
+  $('#niFps').textContent = S.authed ? `${S.fps} fps` : '–';
+  $('#niDown').textContent = fmtRate(down);
+  $('#niUp').textContent = fmtRate(up);
+  $('#niHour').textContent = rate.length >= 10 ? '≈ ' + fmtBytes(avg * 3600) : 'menghitung…';
+  $('#niSession').textContent = fmtBytes(S.sessionBytes);
+  $('#niToday').textContent = fmtBytes(USAGE.today);
+  $('#niMonth').textContent = fmtBytes(USAGE.monthBytes);
+  $('#niVia').textContent = !S.authed ? 'Terputus' : S.peerId ? 'Lewat ID (langsung)' : 'Lewat Tailscale';
+}
+setInterval(() => {
+  S.fps = S.frames; S.frames = 0;
+  const down = S.bytes, up = S.bytesUp; S.bytes = 0; S.bytesUp = 0;
+  S.lastDown = down; S.lastUp = up;
+  if (down + up) countUsage(down + up);
+  if (S.authed) { rate.push(down + up); if (rate.length > 60) rate.shift(); }
+  renderNetInfo();
+}, 1000);
+$('#niReset').addEventListener('click', () => {
+  USAGE.today = 0; USAGE.monthBytes = 0; S.sessionBytes = 0; store.set('usage', USAGE);
+  renderNetInfo();
+});
+
+/* ---------- Tampilan ---------- */
+let rafPending = false;
+function requestRender() { if (!rafPending) { rafPending = true; requestAnimationFrame(render); } }
+
+function view() {
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const s = Math.min(cw / S.screenW, ch / S.screenH) * S.zoom;
+  return { cw, ch, s, hw: cw / 2 / s, hh: ch / 2 / s };
+}
+const toCanvas = (sx, sy, v) => [(sx - S.vx) * v.s + v.cw / 2, (sy - S.vy) * v.s + v.ch / 2];
+const toScreen = (cx, cy, v) => [(cx - v.cw / 2) / v.s + S.vx, (cy - v.ch / 2) / v.s + S.vy];
+
+function clampView(v) {
+  const W = S.screenW, H = S.screenH;
+  S.vx = W <= 2 * v.hw ? W / 2 : Math.min(Math.max(S.vx, v.hw), W - v.hw);
+  S.vy = H <= 2 * v.hh ? H / 2 : Math.min(Math.max(S.vy, v.hh), H - v.hh);
+}
+
+function render() {
+  rafPending = false;
+  const dpr = window.devicePixelRatio || 1;
+  const v = view();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, v.cw, v.ch);
+  if (!S.img) return;
+
+  // Saat diperbesar di mode trackpad, tampilan ikut mengikuti kursor.
+  const c = S.cursor, lc = S.lastCursor;
+  if (S.mode === 'trackpad' && S.zoom > 1 && !G.pinching && (c.x !== lc.x || c.y !== lc.y)) {
+    const m = 0.7;
+    if (c.x < S.vx - v.hw * m) S.vx = c.x + v.hw * m; else if (c.x > S.vx + v.hw * m) S.vx = c.x - v.hw * m;
+    if (c.y < S.vy - v.hh * m) S.vy = c.y + v.hh * m; else if (c.y > S.vy + v.hh * m) S.vy = c.y - v.hh * m;
+  }
+  lc.x = c.x; lc.y = c.y;
+  clampView(v);
+
+  const [x0, y0] = toCanvas(0, 0, v);
+  ctx.drawImage(S.img, x0, y0, S.screenW * v.s, S.screenH * v.s);
+  const [cx, cy] = toCanvas(c.x, c.y, v);
+  drawCursor(cx, cy);
+  $('#zoomBtn').disabled = S.zoom <= 1;
+}
+
+function drawCursor(x, y) {
+  ctx.save();
+  ctx.translate(Math.round(x) + 0.5, Math.round(y) + 0.5);
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(0, 17); ctx.lineTo(4.5, 13); ctx.lineTo(7.5, 19.5);
+  ctx.lineTo(10, 18.4); ctx.lineTo(7.1, 12); ctx.lineTo(12.5, 12); ctx.closePath();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.3;
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  requestRender();
+}
+window.addEventListener('resize', () => layoutKb());
+window.addEventListener('orientationchange', () => setTimeout(layoutKb, 200));
+
+/* ---------- Gerakan mouse ---------- */
+let fracX = 0, fracY = 0;
+function relMove(dx, dy) {
+  const v = view();
+  const speed = Math.hypot(dx, dy);
+  const accel = 1 + Math.min(speed, 30) / 10;
+  const k = (S.screenW / v.cw) * 0.8 * S.sens * accel / Math.sqrt(S.zoom);
+  fracX += dx * k; fracY += dy * k;
+  const ix = Math.trunc(fracX), iy = Math.trunc(fracY);
+  if (ix || iy) { fracX -= ix; fracY -= iy; send({ t: 'move', dx: ix, dy: iy }); }
+}
+
+function moveToCanvas(x, y) {
+  const v = view();
+  let [sx, sy] = toScreen(x, y, v);
+  sx = Math.round(Math.min(Math.max(sx, 0), S.screenW - 1));
+  sy = Math.round(Math.min(Math.max(sy, 0), S.screenH - 1));
+  S.cursor.x = sx; S.cursor.y = sy; S.cursorHold = performance.now() + 150;
+  send({ t: 'moveto', x: sx, y: sy });
+  requestRender();
+}
+
+/* ---------- Gesture sentuh ---------- */
+const G = { n: 0, max: 0, t0: 0, x0: 0, y0: 0, lx: 0, ly: 0, moved: false, drag: false, timer: null, two: null, pinching: false, accX: 0, accY: 0 };
+const GP = { ...G };   // status gesture untuk trackpad
+let heldButtons = 0;   // jumlah tombol Klik kiri/kanan yang sedang ditahan
+function buzz() { if (navigator.vibrate) navigator.vibrate(15); }
+
+// Gesture yang sama dipakai di layar dan di trackpad.
+// Di trackpad: selalu gerak relatif (seperti touchpad laptop) dan tanpa cubit-zoom.
+function bindTouch(el, G, pad) {
+const pt = t => { const r = el.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; };
+const direct = () => !pad && S.mode === 'direct';
+
+function startTwo(ts) {
+  const [ax, ay] = pt(ts[0]), [bx, by] = pt(ts[1]);
+  const mx = (ax + bx) / 2, my = (ay + by) / 2;
+  G.two = { d0: Math.hypot(ax - bx, ay - by), z0: S.zoom, mx, my, mx0: mx, my0: my, anchor: toScreen(mx, my, view()), kind: null };
+  G.accX = G.accY = 0;
+}
+
+el.addEventListener('touchstart', e => {
+  e.preventDefault();
+  closeMenus();
+  // Hanya jari yang menyentuh elemen ini. e.touches berisi SEMUA jari di layar,
+  // termasuk jari yang sedang menahan tombol Klik kiri, sehingga geser satu jari
+  // keliru dianggap gerakan dua jari.
+  const ts = e.targetTouches;
+  if (G.n === 0) {
+    G.max = 0; G.t0 = performance.now(); G.moved = false; G.drag = false; G.two = null; G.pinching = false;
+    const [x, y] = pt(e.changedTouches[0]);
+    G.x0 = G.lx = x; G.y0 = G.ly = y;
+    clearTimeout(G.timer);
+    if (ts.length === 1) {
+      G.timer = setTimeout(() => {
+        // Tahan-lalu-geser tidak perlu kalau tombol Klik sedang ditahan.
+        if (!G.moved && G.max === 1 && heldButtons === 0) {
+          G.drag = true;
+          if (direct()) moveToCanvas(G.lx, G.ly);
+          send({ t: 'down', b: 'left' });
+          buzz();
+        }
+      }, 450);
+    }
+  }
+  G.n = ts.length;
+  G.max = Math.max(G.max, ts.length);
+  if (ts.length >= 2) { clearTimeout(G.timer); if (ts.length === 2 && !G.two) startTwo(ts); }
+}, { passive: false });
+
+el.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const ts = e.targetTouches;
+  if (ts.length === 1 && G.max === 1) {
+    const [x, y] = pt(ts[0]);
+    const dx = x - G.lx, dy = y - G.ly;
+    G.lx = x; G.ly = y;
+    if (!G.moved && Math.hypot(x - G.x0, y - G.y0) > 8) { G.moved = true; if (!G.drag) clearTimeout(G.timer); }
+    if (!G.moved && !G.drag) return;
+    if (!direct()) relMove(dx, dy); else moveToCanvas(x, y);
+  } else if (ts.length === 2 && G.two) {
+    const [ax, ay] = pt(ts[0]), [bx, by] = pt(ts[1]);
+    const mx = (ax + bx) / 2, my = (ay + by) / 2, d = Math.hypot(ax - bx, ay - by);
+    const T = G.two;
+    if (!T.kind) {
+      if (!pad && Math.abs(d - T.d0) > 40) { T.kind = 'pinch'; G.pinching = true; }
+      else if (Math.hypot(mx - T.mx0, my - T.my0) > 12) T.kind = 'scroll';
+    }
+    if (T.kind === 'pinch') {
+      let z = Math.min(5, Math.max(1, T.z0 * d / T.d0));
+      if (z < 1.04) z = 1;
+      S.zoom = z;
+      const v = view();
+      S.vx = T.anchor[0] - (mx - v.cw / 2) / v.s;
+      S.vy = T.anchor[1] - (my - v.ch / 2) / v.s;
+      requestRender();
+    } else if (T.kind === 'scroll') {
+      G.accX += mx - T.mx; G.accY += my - T.my;
+      const step = 22;
+      const sx = Math.trunc(G.accX / step), sy = Math.trunc(G.accY / step);
+      if (sx || sy) { G.accX -= sx * step; G.accY -= sy * step; send({ t: 'scroll', dx: -sx, dy: sy }); }
+    }
+    T.mx = mx; T.my = my;
+  }
+}, { passive: false });
+
+function endTouch(e) {
+  e.preventDefault();
+  G.n = e.targetTouches.length;
+  if (G.n > 0) return;
+  clearTimeout(G.timer);
+  const dt = performance.now() - G.t0;
+  if (heldButtons > 0 && !G.drag) {
+    // Sedang drag dengan tombol Klik: ketukan di sini bukan klik baru.
+  } else if (G.drag) {
+    send({ t: 'up', b: 'left' });
+  } else if (G.max === 1 && !G.moved && dt < 350) {
+    if (direct()) moveToCanvas(G.x0, G.y0);
+    send({ t: 'click', b: 'left' });
+  } else if (G.max === 2 && G.two && !G.two.kind && dt < 400) {
+    if (direct()) moveToCanvas(G.two.mx0, G.two.my0);
+    send({ t: 'click', b: 'right' });
+  } else if (G.max >= 3 && dt < 500) {
+    toggleKeyboard();
+  }
+  G.drag = false; G.pinching = false; G.two = null;
+  requestRender();
+}
+el.addEventListener('touchend', endTouch, { passive: false });
+el.addEventListener('touchcancel', endTouch, { passive: false });
+}
+bindTouch(canvas, G, false);
+bindTouch($('#padSurface'), GP, true);
+
+/* Tombol klik di bawah trackpad: tekan = tombol mouse turun, lepas = naik.
+   Jadi bisa drag: tahan Klik kiri, lalu geser satu jari di trackpad. */
+[['#padL', 'left'], ['#padR', 'right']].forEach(([sel, b]) => {
+  const btn = $(sel);
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); closeMenus();
+    if (btn.classList.contains('down')) return;
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    btn.classList.add('down'); heldButtons++;
+    unlockAudio(); keySound('normal'); buzz();
+    send({ t: 'down', b });
+  });
+  const release = () => {
+    if (!btn.classList.contains('down')) return;
+    btn.classList.remove('down'); heldButtons = Math.max(0, heldButtons - 1);
+    send({ t: 'up', b });
+  };
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+});
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* ---------- Mouse (jika dibuka dari laptop/PC lain) ---------- */
+const MB = ['left', 'middle', 'right'];
+canvas.addEventListener('mousemove', e => moveToCanvas(e.offsetX, e.offsetY));
+canvas.addEventListener('mousedown', e => { e.preventDefault(); moveToCanvas(e.offsetX, e.offsetY); send({ t: 'down', b: MB[e.button] || 'left' }); });
+canvas.addEventListener('mouseup', e => { e.preventDefault(); send({ t: 'up', b: MB[e.button] || 'left' }); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.deltaY) send({ t: 'scroll', dx: 0, dy: -Math.sign(e.deltaY) });
+  if (e.deltaX) send({ t: 'scroll', dx: Math.sign(e.deltaX), dy: 0 });
+}, { passive: false });
+
+/* ---------- Keyboard ---------- */
+const SPECIAL = new Set(['Enter', 'Backspace', 'Tab', 'Escape', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']);
+const MODS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'CapsLock', 'OS']);
+
+function keyName(e) {
+  if (e.code && e.code.startsWith('Key')) return e.code.slice(3).toLowerCase();
+  if (e.code && e.code.startsWith('Digit')) return e.code.slice(5);
+  return e.key.length === 1 ? e.key.toLowerCase() : e.key;
+}
+
+function handleKey(e, typePrintable) {
+  if (e.isComposing || e.keyCode === 229 || MODS.has(e.key)) return;
+  const mods = [];
+  if (e.ctrlKey || e.metaKey) mods.push('Control');   // Cmd di iPad dipetakan ke Ctrl
+  if (e.altKey) mods.push('Alt');
+  if (mods.length) {
+    if (e.shiftKey) mods.push('Shift');
+    send({ t: 'combo', keys: [...mods, keyName(e)] });
+    e.preventDefault(); return;
+  }
+  if (SPECIAL.has(e.key)) {
+    if (e.shiftKey) send({ t: 'combo', keys: ['Shift', e.key] });
+    else send({ t: 'key', k: e.key });
+    e.preventDefault(); return;
+  }
+  if (typePrintable && e.key.length === 1) { send({ t: 'text', s: e.key }); e.preventDefault(); }
+}
+
+kbd.addEventListener('keydown', e => handleKey(e, false));
+document.addEventListener('keydown', e => {
+  if (!S.authed || e.target === kbd || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  handleKey(e, true);
+});
+
+const FILL = '      ';
+function resetKbd() {
+  kbd.value = FILL;
+  try { kbd.setSelectionRange(FILL.length, FILL.length); } catch {}
+}
+let composing = false;
+kbd.addEventListener('beforeinput', e => {
+  switch (e.inputType) {
+    case 'insertText':
+      if (e.data) send({ t: 'text', s: e.data });
+      e.preventDefault(); break;
+    case 'insertReplacementText':
+      e.preventDefault(); break;
+    case 'insertLineBreak': case 'insertParagraph':
+      send({ t: 'key', k: 'Enter' }); e.preventDefault(); break;
+    case 'deleteContentBackward': case 'deleteWordBackward':
+      send({ t: 'key', k: 'Backspace' }); e.preventDefault(); break;
+    case 'deleteContentForward':
+      send({ t: 'key', k: 'Delete' }); e.preventDefault(); break;
+  }
+});
+kbd.addEventListener('compositionstart', () => { composing = true; });
+kbd.addEventListener('compositionend', e => {
+  composing = false;
+  if (e.data) send({ t: 'text', s: e.data });
+  setTimeout(resetKbd, 0);
+});
+kbd.addEventListener('input', () => { if (!composing) resetKbd(); });
+
+function toggleKeyboard() {
+  if (document.activeElement === kbd) kbd.blur();
+  else { resetKbd(); kbd.focus(); }
+}
+
+/* ---------- Laci menu (geser dari tepi kanan) ---------- */
+const drawer = $('#drawer'), scrim = $('#scrim');
+const menuBtn = $('#edgeZone');   // gagang di tepi kanan (pengganti tombol ⋯)
+function setTile(el, icon, label) {
+  el.querySelector('.ti').textContent = icon;
+  el.querySelector('.tl').textContent = label;
+}
+function showDrawer(view) {
+  drawer.dataset.view = view;
+  drawer.classList.add('open'); scrim.classList.add('show');
+  drawer.setAttribute('aria-hidden', 'false');
+  menuBtn.classList.add('on'); menuBtn.setAttribute('aria-expanded', 'true');
+  drawer.querySelector('#' + view).scrollTop = 0;
+  renderNetInfo();
+}
+function hideDrawer() {
+  drawer.classList.remove('open'); scrim.classList.remove('show');
+  drawer.setAttribute('aria-hidden', 'true');
+  menuBtn.classList.remove('on'); menuBtn.setAttribute('aria-expanded', 'false');
+}
+const drawerOpen = () => drawer.classList.contains('open');
+function setMenu(open) { if (open) showDrawer('menu'); else hideDrawer(); }
+
+// Mencegah tombol menu mencuri fokus, supaya keyboard bawaan iPad tidak tertutup.
+drawer.addEventListener('pointerdown', e => {
+  if (e.target.closest('button') && !e.target.closest('select, input')) e.preventDefault();
+});
+scrim.addEventListener('pointerdown', e => { e.preventDefault(); hideDrawer(); });
+$('#drawerClose').addEventListener('click', hideDrawer);
+$('#setClose').addEventListener('click', hideDrawer);
+$('#setBack').addEventListener('click', () => showDrawer('menu'));
+
+// Geser dari tepi kanan ke dalam: laci ikut jari. Ketuk gagang juga membuka.
+(() => {
+  let d = null;
+  const width = () => drawer.getBoundingClientRect().width;
+  menuBtn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { menuBtn.setPointerCapture(e.pointerId); } catch {}
+    $('#clipPanel').classList.remove('open');
+    d = { id: e.pointerId, x0: e.clientX, w: width(), dx: 0 };
+    drawer.dataset.view = 'menu';
+    drawer.classList.add('drag');
+  });
+  // Didengarkan di window: jari bisa berakhir di atas laci, bukan lagi di jalur tepi.
+  window.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    d.dx = Math.max(0, Math.min(d.w, d.x0 - e.clientX));
+    if (d.dx > 4) {
+      drawer.style.transform = `translateX(${d.w - d.dx}px)`;
+      scrim.style.opacity = String(d.dx / d.w);
+    }
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const { dx, w } = d; d = null;
+    drawer.classList.remove('drag');
+    drawer.style.transform = ''; scrim.style.opacity = '';
+    // Geser cukup jauh, atau sekadar ketuk gagang: buka. Geser sedikit lalu kembali: batal.
+    if (e.type !== 'pointercancel' && (dx > w * 0.25 || dx < 6)) showDrawer('menu'); else hideDrawer();
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  menuBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showDrawer('menu'); } });
+
+  // Geser laci ke kanan untuk menutup (geser atas-bawah tetap untuk menggulir).
+  let c = null;
+  drawer.addEventListener('pointerdown', e => {
+    if (e.target.closest('input, select, textarea, summary')) return;
+    c = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, on: false };
+  });
+  drawer.addEventListener('pointermove', e => {
+    if (!c || e.pointerId !== c.id) return;
+    const dx = e.clientX - c.x0, dy = e.clientY - c.y0;
+    if (!c.on && dx > 12 && dx > Math.abs(dy) * 1.5) { c.on = true; drawer.classList.add('drag'); }
+    if (c.on) {
+      c.dx = Math.max(0, dx);
+      drawer.style.transform = `translateX(${c.dx}px)`;
+    }
+  });
+  let draggedAt = 0;
+  const cEnd = e => {
+    if (!c || e.pointerId !== c.id) return;
+    const was = c; c = null;
+    if (!was.on) return;
+    draggedAt = performance.now();
+    drawer.classList.remove('drag'); drawer.style.transform = '';
+    if (was.dx > 70) hideDrawer();
+  };
+  drawer.addEventListener('pointerup', cEnd);
+  drawer.addEventListener('pointercancel', cEnd);
+  // Klik yang tidak sengaja di akhir geseran jangan ikut menekan tombol.
+  drawer.addEventListener('click', e => {
+    if (performance.now() - draggedAt < 350) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
+
+$('#kbBtn').addEventListener('click', () => {
+  const key = isPortrait() ? 'kbPortrait' : 'kbLandscape';
+  S[key] = !kbWanted(); store.set(key, S[key]);
+  setMenu(false);
+  layoutKb();
+});
+
+function updateMode() {
+  const direct = S.mode === 'direct';
+  setTile($('#modeBtn'), direct ? '👆' : '🖱', direct ? 'Sentuh langsung' : 'Trackpad');
+  $('#modeBtn').classList.toggle('on', direct);
+}
+$('#modeBtn').addEventListener('click', () => {
+  S.mode = S.mode === 'trackpad' ? 'direct' : 'trackpad';
+  store.set('mode', S.mode); updateMode();
+  setMenu(false);
+});
+updateMode();
+
+$('#zoomBtn').addEventListener('click', () => { S.zoom = 1; setMenu(false); requestRender(); });
+
+/* Pilihan layar (kalau laptop tersambung ke lebih dari satu layar) */
+function renderMonitors() {
+  const mons = S.mons || [];
+  $('#monBox').hidden = mons.length < 2;
+  const list = $('#monList');
+  list.textContent = '';
+  const add = (i, title, note) => {
+    const b = document.createElement('button');
+    b.className = 'cap'; b.type = 'button'; b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', String(S.monSel === i));
+    b.classList.toggle('on', S.monSel === i);
+    b.append(title);
+    if (note) { const s = document.createElement('small'); s.textContent = ' ' + note; b.append(s); }
+    b.addEventListener('click', () => { send({ t: 'monitor', i }); setMenu(false); });
+    list.append(b);
+  };
+  add(-1, 'Ikuti kursor', S.monSel === -1 && S.monCur > 0 ? `(sekarang layar ${S.monCur})` : '');
+  mons.forEach(m => add(m.i, `Layar ${m.i}`, `${m.w}×${m.h}${m.primary ? ' · utama' : ''}`));
+  add(0, 'Semua layar', 'berdampingan');
+}
+
+/* ---------- Pengaturan ---------- */
+function closeSettings() {
+  $('#clipPanel').classList.remove('open');
+  if (drawerOpen() && drawer.dataset.view === 'settings') hideDrawer();
+}
+function closeMenus() { $('#clipPanel').classList.remove('open'); hideDrawer(); }
+$('#setBtn').addEventListener('click', () => showDrawer('settings'));
+
+/* Pilihan bersebelahan (.seg): tandai tombol yang nilainya paling dekat */
+function markSeg(sel, value) {
+  const btns = [...document.querySelectorAll(sel + ' button')];
+  let best = null, gap = Infinity;
+  btns.forEach(b => {
+    const d = typeof value === 'number' ? Math.abs(+b.dataset.v - value) : (b.dataset.v === value ? 0 : Infinity);
+    if (d < gap) { gap = d; best = b; }
+  });
+  btns.forEach(b => { b.classList.toggle('on', b === best); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(b === best)); });
+}
+function onSeg(sel, fn) {
+  document.querySelectorAll(sel + ' button').forEach(b => b.addEventListener('click', () => fn(b.dataset.v)));
+}
+
+/* Kualitas layar: satu pilihan yang mengatur kualitas gambar, FPS, dan resolusi sekaligus */
+const VIEW_PRESETS = {
+  hemat:    { q: 40, fps: 10, mw: 960 },
+  seimbang: { q: 60, fps: 20, mw: 1280 },
+  tajam:    { q: 80, fps: 30, mw: 1920 },
+};
+function fillSettings(m) {
+  // Cocokkan pengaturan laptop dengan pilihan terdekat (dilihat dari resolusinya)
+  const mw = m.mw || 1920;
+  const name = mw <= 1100 ? 'hemat' : mw <= 1500 ? 'seimbang' : 'tajam';
+  markSeg('#sView', name);
+}
+onSeg('#sView', v => { send({ t: 'settings', ...VIEW_PRESETS[v] }); markSeg('#sView', v); });
+
+markSeg('#sSpeed', S.sens);
+onSeg('#sSpeed', v => { S.sens = +v; store.set('sens', S.sens); markSeg('#sSpeed', S.sens); });
+
+/* Suara ketikan + volume */
+function updateSoundUI() {
+  $('#sSoundStyle').value = S.soundStyle;
+  markSeg('#sVol', S.soundVol);
+  $('#sVolRow').classList.toggle('dim', !S.sound);
+}
+function previewSound() {
+  unlockAudio();
+  if (!actx) return;
+  const play = () => { keySound('normal'); setTimeout(() => keySound('normal'), 110); setTimeout(() => keySound('big'), 240); };
+  if (actx.state === 'running') play(); else actx.resume().then(play).catch(() => {});
+}
+$('#sSoundStyle').addEventListener('change', () => {
+  S.soundStyle = $('#sSoundStyle').value; S.sound = S.soundStyle !== 'off';
+  store.set('soundStyle', S.soundStyle);
+  updateSoundUI(); previewSound();
+});
+onSeg('#sVol', v => { S.soundVol = +v; store.set('soundVol', S.soundVol); updateSoundUI(); previewSound(); });
+updateSoundUI();$('#sClipNotify').checked = S.clipNotify;
+$('#sClipNotify').addEventListener('change', () => {
+  S.clipNotify = $('#sClipNotify').checked; store.set('clipNotify', S.clipNotify);
+});
+
+/* ---------- Clipboard laptop <-> iPad ---------- */
+const clipPanel = $('#clipPanel'), clipToast = $('#clipToast');
+let toastTimer = null;
+
+function clipMsg(text) { $('#clipMsg').textContent = text; }
+
+// Safari hanya mengizinkan menulis ke clipboard saat pengguna menyentuh layar,
+// jadi fungsi ini harus dipanggil langsung dari ketukan.
+function copyToDevice(text) {
+  if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    return true;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:-1000px;left:0;opacity:0;font-size:16px';
+  document.body.append(ta);
+  ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
+}
+
+function onLaptopClip(m) {
+  S.clipText = m.s || '';
+  $('#clipFrom').textContent = S.clipText || 'Clipboard laptop kosong atau bukan teks.';
+  $('#clipCopy').disabled = !S.clipText;
+  if (m.asked) { clipMsg(S.clipText ? 'Teks diambil dari laptop.' : ''); return; }
+  if (SECURE && S.clipText) pendingCopy = { kind: 'text', text: S.clipText };
+  if (S.clipNotify && S.clipText && !clipPanel.classList.contains('open')) {
+    S.toastMode = 'text';
+    $('#clipToastTitle').textContent = m.cut ? 'Laptop menyalin teks (sangat panjang, dipotong)' : 'Laptop menyalin teks';
+    $('#clipPrev').textContent = S.clipText.replace(/\s+/g, ' ').slice(0, 120);
+    $('#clipToastHint').textContent = SECURE ? 'Tersalin ke iPad saat Anda mengetuk layar berikutnya' : 'Ketuk untuk salin ke iPad';
+    clipToast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { clipToast.hidden = true; }, 8000);
+  }
+}
+
+const fmtSize = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB`
+  : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
+
+// Gambar/file yang disalin di laptop: tablet mengunduhnya lewat link sekali pakai.
+function onLaptopFile(m) {
+  S.clipFile = m;
+  const what = m.kind === 'image' ? 'gambar' : m.kind === 'zip' ? `${m.count || ''} file (dikemas .zip)` : 'file';
+  const info = `${m.name} · ${fmtSize(m.size)}`;
+  $('#fileBox').hidden = false;
+  $('#fileInfo').textContent = info;
+  $('#fileOpen').href = '/dl/' + encodeURIComponent(m.token);
+  $('#fileOpen').textContent = m.kind === 'image' ? 'Buka gambar' : 'Unduh ke iPad';
+  if (m.asked) { clipMsg(''); return; }
+  if (SECURE && m.kind === 'image') pendingCopy = { kind: 'image', token: m.token };
+  if (S.clipNotify && !clipPanel.classList.contains('open')) {
+    S.toastMode = 'file';
+    $('#clipToastTitle').textContent = `Laptop menyalin ${what.trim()}`;
+    $('#clipPrev').textContent = info;
+    $('#clipToastHint').textContent = m.kind === 'image'
+      ? (SECURE ? 'Tersalin ke iPad saat Anda mengetuk layar berikutnya · ketuk di sini untuk membuka'
+                : 'Ketuk untuk membuka (lalu tekan lama gambar → Simpan ke Foto)')
+      : 'Ketuk untuk mengunduh ke iPad';
+    clipToast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { clipToast.hidden = true; }, 12000);
+  }
+}
+
+// Lewat ID: unduh dulu lewat sambungan langsung, lalu satu ketukan lagi untuk menyimpan
+// (iOS hanya mengizinkan menyimpan/membagikan file tepat saat layar diketuk).
+function openLaptopFileP2P() {
+  const f = S.clipFile;
+  if (f.file) { saveToDevice(f.file); clipToast.hidden = true; return; }
+  if (f.loading) return;
+  f.loading = true;
+  notify('Mengunduh dari laptop…', `0% · ${fmtSize(f.size)}`, '', 0);
+  fetchShare(f.token, (got, size) => {
+    notify('Mengunduh dari laptop…', `${Math.round(got / Math.max(1, size) * 100)}% · ${fmtSize(size)}`, '', 0);
+  }).then(file => {
+    f.loading = false;
+    if (S.clipFile !== f) return;
+    f.file = file;
+    $('#fileOpen').textContent = 'Simpan ke iPad';
+    notify('Siap disimpan ✓', `${file.name} · ${fmtSize(file.size)}`, 'Ketuk di sini untuk menyimpan', 15000);
+    S.toastMode = 'file';
+  }).catch(err => {
+    f.loading = false;
+    notify('Gagal mengunduh', err.message || '', '', 6000);
+  });
+}
+
+// Tombol "Buka / unduh" di panel Clipboard: lewat ID tidak ada link /dl, jadi unduh lewat sambungan.
+$('#fileOpen').addEventListener('click', e => {
+  if (!S.peerId || !S.clipFile) return;
+  e.preventDefault();
+  openLaptopFileP2P();
+});
+
+function openLaptopFile() {
+  if (!S.clipFile) return;
+  if (S.peerId) { openLaptopFileP2P(); return; }
+  const a = document.createElement('a');
+  a.href = '/dl/' + encodeURIComponent(S.clipFile.token);
+  a.target = '_blank'; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+}
+
+clipToast.addEventListener('click', () => {
+  if (S.toastMode === 'info') { clipToast.hidden = true; return; }
+  if (S.toastMode === 'file') {
+    openLaptopFile();
+    if (!S.peerId) clipToast.hidden = true;   // lewat ID: toast dipakai untuk progres unduhan
+    return;
+  }
+  const ok = copyToDevice(S.clipText);
+  $('#clipToastHint').textContent = ok ? 'Tersalin ke iPad ✓' : 'Gagal menyalin. Geser dari tepi kanan, lalu buka 📋 Clipboard.';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { clipToast.hidden = true; }, ok ? 1200 : 4000);
+});
+
+$('#clipBtn').addEventListener('click', () => {
+  setMenu(false); clipToast.hidden = true; clipMsg('');
+  clipPanel.classList.add('open');
+});
+$('#clipClose').addEventListener('click', () => clipPanel.classList.remove('open'));
+$('#clipFetch').addEventListener('click', () => { clipMsg('Mengambil…'); send({ t: 'clipget' }); });
+$('#clipCopy').addEventListener('click', () => {
+  clipMsg(copyToDevice(S.clipText) ? 'Tersalin ke iPad ✓ Sekarang bisa ditempel di aplikasi iPad.' : 'Gagal menyalin ke iPad.');
+});
+$('#clipPaste').checked = store.get('clipPaste', false);
+$('#clipPaste').addEventListener('change', () => store.set('clipPaste', $('#clipPaste').checked));
+function sendClip(text) {
+  if (!text) { clipMsg('Kotak masih kosong. Ketuk lama di kotak lalu pilih Tempel.'); return; }
+  clipMsg('Mengirim…');
+  send({ t: 'clipset', s: text, paste: $('#clipPaste').checked });
+}
+$('#clipSend').addEventListener('click', () => sendClip($('#clipTo').value));
+// Begitu teks ditempel ke kotak, langsung kirim ke laptop.
+$('#clipTo').addEventListener('paste', e => {
+  const text = e.clipboardData && e.clipboardData.getData('text/plain');
+  if (!text) return;  // biarkan iPad menempel seperti biasa
+  e.preventDefault();
+  $('#clipTo').value = text;
+  sendClip(text);
+});
+/* ---------- Suara laptop ---------- */
+// Potongan suara diawali "RPA1", lalu laju sampel (uint32), jumlah kanal (uint16), cadangan (uint16),
+// lalu PCM 16-bit. Frame gambar layar tidak pernah diawali "RPA1".
+const A = { ctx: null, next: 0 };
+function isAudio(buf) {
+  if (buf.byteLength < 12) return false;
+  const b = new Uint8Array(buf, 0, 4);
+  return b[0] === 82 && b[1] === 80 && b[2] === 65 && b[3] === 49;  // "RPA1"
+}
+
+// Harus dipanggil dari ketukan (aturan iOS untuk memutar suara).
+function audioUnlock() {
+  try {
+    if (!A.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      A.ctx = new AC({ latencyHint: 'interactive' });
+    }
+    // iOS 17+: tetap terdengar walaupun tombol senyap iPad aktif.
+    if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch {} }
+    if (A.ctx.state !== 'running') A.ctx.resume();
+    return true;
+  } catch { return false; }
+}
+
+function onAudio(buf) {
+  if (!S.audioOn || !A.ctx || A.ctx.state !== 'running') return;
+  const dv = new DataView(buf);
+  const rate = dv.getUint32(4, true), ch = dv.getUint16(8, true) || 1;
+  const pcm = new Int16Array(buf, 12, (buf.byteLength - 12) >> 1);
+  const frames = Math.floor(pcm.length / ch);
+  if (!frames) return;
+  const ab = A.ctx.createBuffer(ch, frames, rate);
+  for (let c = 0; c < ch; c++) {
+    const out = ab.getChannelData(c);
+    for (let i = 0; i < frames; i++) out[i] = pcm[i * ch + c] / 32768;
+  }
+  const src = A.ctx.createBufferSource();
+  src.buffer = ab; src.connect(A.ctx.destination);
+  const now = A.ctx.currentTime;
+  // Penyangga kecil (~150 ms) supaya tidak putus-putus; kalau tertinggal jauh, kejar lagi.
+  if (A.next < now + 0.02 || A.next > now + 0.6) A.next = now + 0.15;
+  src.start(A.next);
+  A.next += ab.duration;
+}
+
+function updateAudioBtn() {
+  const b = $('#audioBtn');
+  setTile(b, S.audioOn ? '🔊' : '🔈', 'Suara laptop');
+  b.classList.toggle('on', S.audioOn);
+  b.setAttribute('aria-checked', String(S.audioOn));
+}
+$('#audioBtn').addEventListener('click', () => {
+  S.audioOn = !S.audioOn; store.set('audioOn', S.audioOn);
+  if (S.audioOn) audioUnlock();
+  send({ t: 'audio', on: S.audioOn, q: S.audioQ });
+  updateAudioBtn(); setMenu(false);
+  if (S.audioOn) notify('Suara laptop dinyalakan', 'Suara yang diputar di laptop akan terdengar di iPad.',
+    'Pastikan volume iPad tidak nol.');
+});
+$('#sAudioHQ').checked = S.audioQ === 'hq';
+$('#sAudioHQ').addEventListener('change', () => {
+  S.audioQ = $('#sAudioHQ').checked ? 'hq' : 'std'; store.set('audioQ', S.audioQ);
+  if (S.audioOn) send({ t: 'audio', on: true, q: S.audioQ });
+});
+updateAudioBtn();
+// Setelah aplikasi dibuka ulang, iOS butuh satu ketukan sebelum suara boleh diputar.
+['touchend', 'pointerup'].forEach(t => document.addEventListener(t, () => {
+  if (S.audioOn && (!A.ctx || A.ctx.state !== 'running')) audioUnlock();
+}, true));
+
+/* ---------- Mic tablet -> mic laptop ---------- */
+// Suara dari mic iPad/HP dikirim ke laptop dan keluar di mikrofon virtual "CABLE Output"
+// (VB-CABLE), sehingga bisa dipakai WhatsApp (voice note), Zoom, browser, dll.
+// Format kiriman: "RPM1" + laju sampel (uint32) + kanal (uint16) + cadangan (uint16) + PCM 16-bit.
+const MIC = { stream: null, ctx: null, proc: null, rate: 24000, pending: false };
+
+function updateMicUI() {
+  const on = !!MIC.stream;
+  setTile($('#micBtn'), '🎙', on ? 'Mic ke laptop · nyala' : 'Mic ke laptop');
+  $('#micBtn').classList.toggle('on', on);
+  $('#micBtn').setAttribute('aria-checked', String(on));
+  $('#micBadge').hidden = !on;
+}
+
+async function micStart() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.isSecureContext) {
+    notify('Mic tidak tersedia', 'Buka CLAY lewat alamat https (aplikasi yang terpasang).', '', 7000);
+    return;
+  }
+  MIC.pending = true;
+  // Buat AudioContext langsung di ketukan (aturan iOS), lalu minta izin mic.
+  const AC = window.AudioContext || window.webkitAudioContext;
+  MIC.ctx = new AC({ latencyHint: 'interactive' });
+  try {
+    MIC.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+  } catch (err) {
+    MIC.pending = false; micCleanup();
+    notify('Izin mikrofon ditolak', 'Izinkan mikrofon untuk CLAY di pengaturan ' + DEV + ', lalu coba lagi.', '', 8000);
+    return;
+  }
+  send({ t: 'mic', on: true });  // laptop memeriksa VB-CABLE, jawabannya di onMicResult
+}
+
+function onMicResult(m) {
+  if (!m.ok) {
+    MIC.pending = false; micCleanup(); updateMicUI();
+    if (m.reason === 'nocable') {
+      notify('Mikrofon virtual belum terpasang di laptop',
+        'Pasang VB-CABLE di laptop dulu (lihat README CLAY), lalu coba lagi.', '', 10000);
+    }
+    return;
+  }
+  if (!MIC.stream || MIC.proc) { updateMicUI(); return; }  // sudah berjalan (tersambung ulang)
+  MIC.pending = false;
+  const ctx = MIC.ctx;
+  if (ctx.state !== 'running') ctx.resume();
+  const src = ctx.createMediaStreamSource(MIC.stream);
+  const proc = ctx.createScriptProcessor(2048, 1, 1);
+  const ratio = ctx.sampleRate / MIC.rate;
+  proc.onaudioprocess = e => {
+    if (!S.authed || !S.ws || S.ws.readyState !== 1) return;
+    if (S.ws.bufferedAmount > 96 * 1024) return;  // koneksi lambat: lewati supaya tidak telat
+    const input = e.inputBuffer.getChannelData(0);
+    const n = Math.floor(input.length / ratio);
+    const buf = new ArrayBuffer(12 + n * 2);
+    const dv = new DataView(buf);
+    [82, 80, 77, 49].forEach((b, i) => dv.setUint8(i, b));  // "RPM1"
+    dv.setUint32(4, MIC.rate, true); dv.setUint16(8, 1, true);
+    const out = new Int16Array(buf, 12, n);
+    for (let i = 0; i < n; i++) {
+      // Turunkan laju sampel: rata-rata beberapa sampel (sekaligus meredam desis).
+      const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+      let sum = 0;
+      for (let j = a; j < b; j++) sum += input[j];
+      const v = Math.max(-1, Math.min(1, sum / (b - a)));
+      out[i] = v < 0 ? v * 32768 : v * 32767;
+    }
+    S.ws.send(buf);
+    S.bytesUp += buf.byteLength;
+  };
+  const mute = ctx.createGain(); mute.gain.value = 0;  // ScriptProcessor harus tersambung agar berjalan
+  src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+  MIC.proc = proc; MIC.src = src;
+  updateMicUI();
+  notify('Mic ke laptop menyala', 'Di laptop, pilih "CABLE Output" sebagai mikrofon.', 'Ketuk ● MIC untuk mematikan.', 6000);
+}
+
+function micCleanup() {
+  try { MIC.proc && MIC.proc.disconnect(); } catch {}
+  try { MIC.src && MIC.src.disconnect(); } catch {}
+  if (MIC.stream) MIC.stream.getTracks().forEach(t => t.stop());
+  try { MIC.ctx && MIC.ctx.close(); } catch {}
+  MIC.stream = MIC.ctx = MIC.proc = MIC.src = null;
+}
+
+function micStop() {
+  send({ t: 'mic', on: false });
+  micCleanup(); updateMicUI();
+}
+
+$('#micBtn').addEventListener('click', () => {
+  setMenu(false);
+  if (MIC.stream || MIC.pending) micStop(); else micStart();
+});
+$('#micBadge').addEventListener('click', micStop);
+
+/* ---------- Pembaruan dari menu ---------- */
+function markUpdate(on) {
+  menuBtn.classList.toggle('has-update', on);
+  $('#setBtn').classList.toggle('has-update', on);
+}
+function showUpdateInfo(u) {
+  const st = $('#updStatus'), btn = $('#updBtn');
+  u = u || {};
+  if (!u.can) {
+    st.textContent = u.setup
+      ? 'Untuk memperbarui, jalankan "Pasang CLAY" dari CLAY-Setup versi terbaru di laptop ini.'
+      : 'Pembaruan dari menu tersedia setelah mode layanan dipasang.';
+    st.classList.remove('new'); btn.disabled = true;
+    markUpdate(false);
+    return;
+  }
+  btn.disabled = false;
+  if (u.changes > 0) {
+    st.textContent = `Ada pembaruan (${u.changes} file berubah).`;
+    st.classList.add('new'); markUpdate(true);
+  } else {
+    st.textContent = 'CLAY sudah versi terbaru.';
+    st.classList.remove('new'); markUpdate(false);
+  }
+}
+$('#updBtn').addEventListener('click', () => {
+  $('#updBtn').disabled = true;
+  $('#updStatus').textContent = 'Memperbarui…';
+  send({ t: 'update' });
+});
+function onUpdateResult(m) {
+  const st = $('#updStatus');
+  if (!m.ok) { st.textContent = m.msg || 'Pembaruan gagal.'; $('#updBtn').disabled = false; return; }
+  markUpdate(false);
+  if (m.sup) {
+    try { sessionStorage.setItem('rp_supnote', '1'); } catch {}
+  }
+  if (m.restart) {
+    // Server memulai ulang dirinya; setelah tersambung lagi halaman dimuat ulang otomatis.
+    try { sessionStorage.setItem('rp_reload', '1'); } catch {}
+    st.textContent = 'Diperbarui ✓ Menyambung ulang…';
+    notify('Memperbarui CLAY…', 'Tersambung lagi dalam beberapa detik.', '', 8000);
+  } else if (m.n > 0) {
+    st.textContent = 'Diperbarui ✓ Memuat ulang…';
+    setTimeout(() => location.reload(), 600);
+  } else {
+    st.textContent = 'CLAY sudah versi terbaru.';
+    $('#updBtn').disabled = false;
+  }
+}
+
+/* ---------- Ketik dengan suara ---------- */
+// Cara utama: pengenal suara bawaan browser (Safari/Chrome), hasilnya langsung diketik di laptop.
+// Cadangan: kotak teks + tombol 🎤 dikte di keyboard bawaan iPad/HP.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const V = { rec: null, active: false, mode: null, needSpace: false, sent: '' };
+const vp = $('#voicePanel');
+S.voiceLang = store.get('voiceLang', 'id-ID');
+
+function voiceKeys(on) { document.querySelectorAll('.k.voice').forEach(k => k.classList.toggle('on', on)); }
+// Pil kecil: titik merah + satu baris teks + ⏎ + ✕.
+function vpShow(hint, listening) {
+  vp.hidden = false;
+  vp.classList.toggle('listening', !!listening);
+  if (hint) vpHint(hint);
+}
+function vpHint(msg) {
+  const box = $('#vpText');
+  box.textContent = msg; box.classList.add('hint');
+}
+function vpRender(interim) {
+  let sent = V.sent || '';
+  let live = interim ? (sent ? ' ' : '') + interim : '';
+  if (!sent && !live) { vpHint('Bicara…'); return; }
+  // Hanya satu baris: tampilkan ujung kalimat yang sedang diucapkan.
+  const MAX = 64, over = sent.length + live.length - MAX;
+  if (over > 0) {
+    if (over >= sent.length) { live = '…' + live.slice(over - sent.length); sent = ''; }
+    else sent = '…' + sent.slice(over);
+  }
+  const box = $('#vpText');
+  box.classList.remove('hint');
+  box.textContent = sent;
+  if (live) {
+    const span = document.createElement('span');
+    span.className = 'interim'; span.textContent = live;
+    box.append(span);
+  }
+}
+function sendVoiceText(t) {
+  t = (t || '').trim();
+  if (!t) return;
+  send({ t: 'text', s: (V.needSpace ? ' ' : '') + t });
+  V.needSpace = true;
+  V.sent = (V.sent ? V.sent + ' ' : '') + t;
+}
+
+function toggleVoice() {
+  if (!vp.hidden) { stopVoice(); return; }
+  closeMenus();
+  V.sent = ''; V.needSpace = false;
+  if (SR && window.isSecureContext) startRecognition(); else startDictationBox();
+}
+
+function startRecognition() {
+  let rec;
+  try { rec = new SR(); } catch { startDictationBox(); return; }
+  rec.lang = S.voiceLang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  V.rec = rec; V.active = true; V.mode = 'speech';
+  $('#vpInput').hidden = true; $('#vpSend').hidden = true; vp.classList.remove('box');
+  vpShow(null, true); vpRender('');
+  voiceKeys(true);
+  rec.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) sendVoiceText(r[0].transcript);
+      else interim += r[0].transcript;
+    }
+    vpRender(interim);
+  };
+  rec.onerror = e => {
+    if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) {
+      V.active = false;
+      startDictationBox('Mikrofon tidak diizinkan. Pakai 🎤 di keyboard ' + DEV + '.');
+    } else if (e.error === 'no-speech') {
+      if (!V.sent) vpHint('Belum terdengar suara…');
+    } else if (e.error === 'network') {
+      vpShow('Butuh internet di ' + DEV + '. Coba lagi.', false);
+    }
+  };
+  rec.onend = () => {
+    // Browser berhenti sendiri setelah hening; lanjutkan selama panel masih terbuka.
+    if (!V.active || V.mode !== 'speech' || vp.hidden) return;
+    try { rec.start(); vpShow(null, true); }
+    catch { V.active = false; voiceKeys(false); vpShow('Berhenti. Ketuk 🎤 untuk bicara lagi.', false); }
+  };
+  try { rec.start(); } catch { startDictationBox(); }
+}
+
+function startDictationBox(note) {
+  V.mode = 'box';
+  if (V.rec) { try { V.rec.abort(); } catch {} }
+  vp.classList.add('box');
+  vpShow(note || 'Dikte lewat 🎤 di keyboard ' + DEV + ', lalu Kirim.', false);
+  $('#vpInput').hidden = false; $('#vpSend').hidden = false;
+  voiceKeys(true);
+  try { $('#vpInput').focus(); } catch {}
+}
+
+function stopVoice() {
+  V.active = false;
+  if (V.rec) { try { V.rec.stop(); } catch {} V.rec = null; }
+  vp.hidden = true; vp.classList.remove('listening', 'box');
+  $('#vpInput').value = ''; $('#vpInput').blur();
+  voiceKeys(false);
+}
+
+$('#vpClose').addEventListener('click', stopVoice);
+$('#vpEnter').addEventListener('click', () => send({ t: 'key', k: 'Enter' }));
+$('#vpSend').addEventListener('click', () => {
+  const t = $('#vpInput').value;
+  if (!t.trim()) { vpHint('Kotak masih kosong.'); return; }
+  sendVoiceText(t); $('#vpInput').value = '';
+  vpHint('Terkirim ✓');
+});
+$('#voiceBtn').addEventListener('click', () => { setMenu(false); toggleVoice(); });
+$('#sVoiceLang').value = S.voiceLang;
+$('#sVoiceLang').addEventListener('change', () => {
+  S.voiceLang = $('#sVoiceLang').value; store.set('voiceLang', S.voiceLang);
+  if (V.rec) V.rec.lang = S.voiceLang;
+});
+
+/* ---------- Fitur yang butuh HTTPS (aplikasi terpasang lewat alamat .ts.net) ---------- */
+const SECURE = window.isSecureContext && !!navigator.clipboard;
+
+// Status singkat memakai kotak notifikasi yang sama.
+function notify(title, text, hint, ms = 4000) {
+  S.toastMode = 'info';
+  $('#clipToastTitle').textContent = title;
+  $('#clipPrev').textContent = text || '';
+  $('#clipToastHint').textContent = hint || '';
+  clipToast.hidden = false;
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => { clipToast.hidden = true; }, ms);
+}
+
+/* ---------- Kirim/unduh file lewat sambungan ID (tanpa HTTP) ----------
+   Tablet -> laptop: {t:'upstart'} lalu potongan biner "RPU1"+id+isi, laptop membalas
+   'upack' (sudah diterima) dan 'updone' (selesai).
+   Laptop -> tablet: {t:'dlget'} lalu 'dlstart', potongan "RPD1"+id+isi, dan 'dlend'. */
+const UP_MAGIC = [82, 80, 85, 49], DL_MAGIC = [82, 80, 68, 49];
+const XFER_CHUNK = 64 * 1024, XFER_WINDOW = 1024 * 1024;
+const XFER = new Map();   // id -> tugas kiriman/unduhan yang sedang berjalan
+let xferSeq = 0;
+function xferFailAll(msg) {
+  for (const [id, x] of XFER) { XFER.delete(id); x.fail(msg); }
+}
+function onXferMsg(m) {
+  const x = XFER.get(m.id);
+  if (!x) return;
+  if (m.t === 'upack') { x.acked = m.got; if (x.wake) { x.wake(); x.wake = null; } }
+  else if (m.t === 'updone') { XFER.delete(m.id); x.done(m); }
+  else if (m.t === 'dlstart') { x.start(m); }
+  else if (m.t === 'dlend') { XFER.delete(m.id); x.end(); }
+  else if (m.t === 'dlerr') { XFER.delete(m.id); x.fail(m.msg); }
+}
+function isXferChunk(ab) {
+  if (ab.byteLength < 8) return false;
+  const b = new Uint8Array(ab, 0, 4);
+  return b[0] === DL_MAGIC[0] && b[1] === DL_MAGIC[1] && b[2] === DL_MAGIC[2] && b[3] === DL_MAGIC[3];
+}
+function onXferChunk(ab) {
+  const x = XFER.get(new DataView(ab).getUint32(4, true));
+  if (x && x.chunk) x.chunk(new Uint8Array(ab, 8));
+}
+
+function uploadWs(files, mode, paste, progress) {
+  return new Promise(resolve => {
+    if (!S.authed) { resolve({ ok: false, error: 'Belum tersambung ke laptop.' }); return; }
+    const id = ++xferSeq;
+    const total = files.reduce((n, f) => n + (f.size || 0), 0);
+    const x = { acked: -1, wake: null };
+    let finished = false;
+    const finish = r => { if (finished) return; finished = true; if (x.wake) x.wake(); resolve(r); };
+    x.done = m => finish(m);
+    x.fail = msg => finish({ ok: false, error: msg || 'Koneksi terputus.' });
+    XFER.set(id, x);
+    send({ t: 'upstart', id, mode, paste, files: files.map(f => ({ name: f.name || 'gambar.png', size: f.size || 0 })) });
+    const head = new Uint8Array(8);
+    head.set(UP_MAGIC, 0); new DataView(head.buffer).setUint32(4, id, true);
+    (async () => {
+      // Tunggu laptop siap (ack pertama), lalu kirim berurutan dengan jendela 1 MB.
+      while (x.acked < 0 && !finished) await new Promise(r => { x.wake = r; });
+      let sent = 0;
+      for (const f of files) {
+        for (let pos = 0; pos < f.size && !finished; pos += XFER_CHUNK) {
+          while (!finished && (sent - x.acked > XFER_WINDOW || (S.ws && S.ws.bufferedAmount > XFER_WINDOW))) {
+            await new Promise(r => { x.wake = r; setTimeout(r, 200); });
+          }
+          if (finished || !S.ws || S.ws.readyState !== 1) break;
+          const data = new Uint8Array(await f.slice(pos, pos + XFER_CHUNK).arrayBuffer());
+          const buf = new Uint8Array(8 + data.length);
+          buf.set(head, 0); buf.set(data, 8);
+          S.ws.send(buf.buffer);
+          sent += data.length; S.bytesUp += buf.length;
+          if (progress) progress(sent, total);
+        }
+      }
+    })().catch(err => { send({ t: 'upcancel', id }); XFER.delete(id); x.fail(err && err.message); });
+  });
+}
+
+// Ambil gambar/file yang disalin di laptop sebagai Blob (HTTP biasa, atau lewat ID).
+function fetchShare(token, progress) {
+  if (!S.peerId) return fetch('/dl/' + encodeURIComponent(token)).then(r => {
+    if (!r.ok) throw new Error('Link sudah kedaluwarsa. Salin ulang di laptop.');
+    return r.blob();
+  });
+  return new Promise((resolve, reject) => {
+    if (!S.authed) { reject(new Error('Belum tersambung ke laptop.')); return; }
+    const id = ++xferSeq, parts = [];
+    let meta = null, got = 0;
+    XFER.set(id, {
+      start: m => { meta = m; },
+      chunk: b => { parts.push(b.slice()); got += b.length; if (progress && meta) progress(got, meta.size); },
+      end: () => resolve(new File(parts, meta ? meta.name : 'file', { type: (meta && meta.mime) || '' })),
+      fail: msg => reject(new Error(msg || 'Koneksi terputus.')),
+    });
+    send({ t: 'dlget', id, token });
+  });
+}
+
+// Simpan file di iPad/HP. Harus dipanggil dari ketukan (aturan iOS).
+function saveToDevice(file) {
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(() => {});
+      return;
+    }
+  } catch {}
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Kirim file/gambar ke laptop lewat HTTP (dengan progres), atau lewat ID.
+function upload(files, mode, paste) {
+  if (S.peerId) {
+    return uploadWs(files, mode, paste, mode === 'files'
+      ? (sent, total) => notify('Mengirim ke laptop…', `${Math.round(sent / Math.max(1, total) * 100)}% · ${fmtSize(total)}`, '', 0)
+      : null);
+  }
+  return new Promise(resolve => {
+    const fd = new FormData();
+    fd.append('mode', mode); fd.append('paste', paste ? '1' : '0');
+    for (const f of files) fd.append('f', f, f.name || 'gambar.png');
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/upload');
+    xhr.setRequestHeader('X-RemotePad-Token', S.ut || '');
+    if (mode === 'files') {
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable) notify('Mengirim ke laptop…', `${Math.round(e.loaded / e.total * 100)}% · ${fmtSize(e.total)}`, '', 0);
+      };
+    }
+    xhr.onload = () => {
+      S.bytesUp += files.reduce((n, f) => n + (f.size || 0), 0);   // ikut dihitung di pemakaian data
+      let r = {}; try { r = JSON.parse(xhr.responseText); } catch {} resolve(r);
+    };
+    xhr.onerror = () => resolve({ ok: false, error: 'Koneksi terputus.' });
+    xhr.send(fd);
+  });
+}
+
+// Teks berformat (HTML) -> teks biasa, dengan baris baru untuk paragraf dan <br>.
+function htmlToText(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+  doc.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6, tr').forEach(el => el.append('\n'));
+  return (doc.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// "⤵ iPad": tempel isi clipboard iPad (teks atau gambar) ke laptop.
+// Harus dipanggil langsung dari ketukan. iOS akan menampilkan tombol kecil "Tempel".
+async function pasteFromDevice() {
+  if (!SECURE) {
+    // Lewat http biasa iPad tidak mengizinkan membaca clipboard: pakai kotak Tempel.
+    closeMenus(); clipMsg('Ketuk lama di kotak "Ke laptop" lalu pilih Tempel.');
+    clipPanel.classList.add('open');
+    return;
+  }
+  try {
+    if (navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      const seen = [];
+      for (const item of items) {
+        seen.push(...item.types);
+        const imgType = item.types.find(t => t.startsWith('image/'));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          notify('Menempel gambar di laptop…', fmtSize(blob.size), '', 0);
+          const r = await upload([new File([blob], 'gambar.' + (imgType.split('/')[1] || 'png'), { type: imgType })], 'clipimage', true);
+          notify(r.ok ? 'Gambar ditempel di laptop ✓' : 'Gagal menempel gambar', r.error || '', '');
+          return;
+        }
+        // Teks bisa datang sebagai teks polos, link, atau teks berformat (Notes, Safari, Mail).
+        const textType = ['text/plain', 'text/uri-list', 'text/html'].find(t => item.types.includes(t))
+          || item.types.find(t => t.startsWith('text/'));
+        if (textType) {
+          let text = await (await item.getType(textType)).text();
+          if (textType === 'text/html') text = htmlToText(text);
+          if (textType === 'text/uri-list') text = text.split(/\r?\n/).filter(l => l && !l.startsWith('#')).join('\n');
+          if (text.trim()) {
+            send({ t: 'clipset', s: text, paste: true });
+            notify('Ditempel di laptop ✓', text.replace(/\s+/g, ' ').slice(0, 120), '');
+            return;
+          }
+        }
+      }
+      // Cadangan: minta teks polos langsung.
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          send({ t: 'clipset', s: text, paste: true });
+          notify('Ditempel di laptop ✓', text.replace(/\s+/g, ' ').slice(0, 120), '');
+          return;
+        }
+      } catch {}
+      notify('Isi clipboard iPad belum bisa ditempel',
+        seen.length ? `Jenis isi: ${seen.join(', ')}` : 'Clipboard iPad kosong. Salin teks atau gambar dulu.',
+        'Kirimkan pesan ini ke pengembang kalau terus terjadi.', 8000);
+    } else {
+      const text = await navigator.clipboard.readText();
+      if (!text) { notify('Clipboard iPad kosong', '', ''); return; }
+      send({ t: 'clipset', s: text, paste: true });
+      notify('Ditempel di laptop ✓', text.replace(/\s+/g, ' ').slice(0, 120), '');
+    }
+  } catch (err) {
+    notify('Tidak jadi menempel', 'Ketuk "Tempel" pada gelembung yang muncul untuk mengizinkan.', '');
+  }
+}
+$('#pasteDevBtn').addEventListener('click', () => { setMenu(false); pasteFromDevice(); });
+
+// Kirim file dari iPad (Foto / Files) ke laptop.
+$('#sendFileBtn').addEventListener('click', () => { setMenu(false); $('#filePick').click(); });
+$('#filePick').addEventListener('change', async () => {
+  const files = [...$('#filePick').files];
+  $('#filePick').value = '';
+  if (!files.length) return;
+  const total = files.reduce((a, f) => a + f.size, 0);
+  notify('Mengirim ke laptop…', `${files.length} file · ${fmtSize(total)}`, '', 0);
+  const r = await upload(files, 'files', false);
+  if (r.ok) notify(`${r.count} file terkirim ✓`, `Tersimpan di ${r.folder}`, 'Tekan Ctrl+V di File Explorer untuk menempelkannya di folder lain.', 7000);
+  else notify('Gagal mengirim file', r.error || '', '', 6000);
+});
+
+// Salin otomatis laptop -> iPad: iOS hanya mengizinkan menulis clipboard
+// saat pengguna menyentuh layar, jadi salinan disimpan dulu lalu ditulis
+// pada ketukan berikutnya di mana saja (tombol keyboard, trackpad, layar).
+let pendingCopy = null;
+function flushPendingCopy() {
+  if (!pendingCopy || !SECURE) return;
+  const job = pendingCopy; pendingCopy = null;
+  try {
+    if (job.kind === 'text') {
+      navigator.clipboard.writeText(job.text).then(() => {
+        if (S.toastMode === 'text') { $('#clipToastHint').textContent = 'Tersalin ke iPad ✓'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { clipToast.hidden = true; }, 1500); }
+      }).catch(() => {});
+    } else if (job.kind === 'image' && window.ClipboardItem) {
+      const blob = fetchShare(job.token).then(b => b.type === 'image/png' ? b : new Blob([b], { type: 'image/png' }));
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => {
+        if (S.toastMode === 'file') { $('#clipToastHint').textContent = 'Gambar tersalin ke iPad ✓'; }
+      }).catch(() => {});
+    }
+  } catch {}
+}
+['touchend', 'pointerup'].forEach(t => document.addEventListener(t, e => {
+  if (e.target && e.target.closest && e.target.closest('#clipToast')) return;  // toast punya aksinya sendiri
+  flushPendingCopy();
+}, true));
+
+// Membaca clipboard iPad langsung hanya bisa di koneksi aman (HTTPS).
+if (window.isSecureContext && navigator.clipboard && navigator.clipboard.readText) {
+  $('#clipDevPaste').hidden = false;
+  $('#clipDevPaste').addEventListener('click', () => {
+    navigator.clipboard.readText().then(t => { $('#clipTo').value = t; clipMsg(''); })
+      .catch(() => clipMsg('iPad tidak mengizinkan. Ketuk lama di kotak lalu pilih Tempel.'));
+  });
+}
+$('#disconnectBtn').addEventListener('click', () => {
+  S.wantConnected = false; closeSettings();
+  if (S.ws) S.ws.close();
+  showLogin('');
+});
+
+/* ---------- Keyboard laptop di layar ---------- */
+const deck = $('#deck'), keysEl = $('#keys');
+
+// Setiap tombol: lebar dalam seperempat unit (4 = satu tombol huruf), 60 per baris.
+const ch = (base, shift, label) => ({ type: 'char', base, shift, label });
+const letter = c => ch(c, c.toUpperCase(), c.toUpperCase());
+const sp = (k, label, w, cls, repeat) => ({ type: 'special', k, label, w, cls, repeat });
+const mod = (m, label, w, cls) => ({ type: 'mod', m, label, w, cls });
+const row = s => [...s].map(letter);
+
+// Nama perangkat ini untuk label ("⤵ iPad", "⤵ HP", ...).
+const DEV = /Android/i.test(navigator.userAgent) ? 'HP' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'iPad';
+
+// Keyboard laptop lengkap (tablet, atau HP dalam posisi miring): 60 kolom per baris.
+const LAYOUT_FULL = [
+  [sp('Escape', 'esc', 6, 'fn'),
+   ...Array.from({ length: 12 }, (_, i) => sp('F' + (i + 1), 'F' + (i + 1), 4, 'fn')),
+   sp('Delete', 'del', 6, 'fn', true)],
+  [ch('`', '~'), ch('1', '!'), ch('2', '@'), ch('3', '#'), ch('4', '$'), ch('5', '%'), ch('6', '^'),
+   ch('7', '&'), ch('8', '*'), ch('9', '('), ch('0', ')'), ch('-', '_'), ch('=', '+'),
+   sp('Backspace', '⌫', 8, 't r', true)],
+  [sp('Tab', 'tab', 6, 't l'), ...row('qwertyuiop'), ch('[', '{'), ch(']', '}'), { ...ch('\\', '|'), w: 6 }],
+  [{ type: 'caps', label: 'caps', w: 7, cls: 't l' }, ...row('asdfghjkl'), ch(';', ':'), ch("'", '"'),
+   sp('Enter', 'enter ⏎', 9, 't r')],
+  [mod('Shift', '⇧ shift', 9, 't l'), ...row('zxcvbnm'), ch(',', '<'), ch('.', '>'), ch('/', '?'),
+   mod('Shift', 'shift ⇧', 11, 't r')],
+  [mod('Control', 'ctrl', 5, 't'), mod('Meta', '⊞', 5, ''), mod('Alt', 'alt', 5, 't'),
+   { ...ch(' ', ' ', ''), w: 23, cls: 'space' }, { type: 'voice', label: '🎤', w: 5, cls: 'voice' },
+   { type: 'ipad', label: '⤵ ' + DEV, w: 5, cls: 't ipad' },
+   sp('ArrowLeft', '◀', 4, 't', true), { type: 'arrows', w: 4 }, sp('ArrowRight', '▶', 4, 't', true)],
+];
+
+// Keyboard ringkas untuk layar sempit (HP tegak): 40 kolom, 10 tombol per baris,
+// dengan lapisan seperti keyboard HP: huruf, 123, simbol, dan fn.
+const sym = c => ch(c, c, c);
+const syms = s => [...s].map(sym);
+const layer = (to, label, w) => ({ type: 'layer', to, label, w, cls: 't' });
+const gap = w => ({ type: 'gap', w });
+const TOP_ROW = [sp('Escape', 'esc', 5, 'fn'), sp('Tab', 'tab', 5, 'fn'),
+  sp('ArrowLeft', '◀', 5, 'fn', true), sp('ArrowUp', '▲', 5, 'fn', true),
+  sp('ArrowDown', '▼', 5, 'fn', true), sp('ArrowRight', '▶', 5, 'fn', true),
+  sp('Delete', 'del', 5, 'fn', true), { type: 'ipad', label: '⤵ ' + DEV, w: 5, cls: 'fn ipad' }];
+const bottomRow = (to, label) => [layer(to, label, 5), mod('Control', 'ctrl', 5, 't'), mod('Meta', '⊞', 4, ''),
+  mod('Alt', 'alt', 4, 't'), { type: 'voice', label: '🎤', w: 4, cls: 'voice' },
+  { ...ch(' ', ' ', ''), w: 12, cls: 'space' }, sp('Enter', '⏎', 6, 't')];
+const BACKSPACE = sp('Backspace', '⌫', 6, 't', true);
+const LAYOUT_COMPACT = {
+  abc: [TOP_ROW, row('qwertyuiop'), [gap(2), ...row('asdfghjkl'), gap(2)],
+    [mod('Shift', '⇧', 6, 't'), ...row('zxcvbnm'), BACKSPACE], bottomRow('123', '123')],
+  '123': [TOP_ROW, syms('1234567890'), syms('-/:;()$&@"'),
+    [layer('sym', '#+=', 6), ...syms(".,?!'`~"), BACKSPACE], bottomRow('abc', 'abc')],
+  sym: [TOP_ROW, syms('[]{}#%^*+='), syms('_\\|<>€£¥°§'),
+    [layer('fn', 'fn', 6), ...syms('.,?!\'"`'), BACKSPACE], bottomRow('abc', 'abc')],
+  fn: [TOP_ROW, Array.from({ length: 10 }, (_, i) => sp('F' + (i + 1), 'F' + (i + 1), 4, 't')),
+    [sp('F11', 'F11', 5, 't'), sp('F12', 'F12', 5, 't'), sp('Insert', 'ins', 6, 't'), sp('Home', 'home', 6, 't'),
+     sp('End', 'end', 6, 't'), sp('PageUp', 'pgup', 6, 't'), sp('PageDown', 'pgdn', 6, 't')],
+    [layer('123', '123', 6), gap(28), BACKSPACE], bottomRow('abc', 'abc')],
+};
+const KB = { compact: false, layer: 'abc' };
+
+// Teks antarmuka ditulis untuk iPad. Di HP/iPhone, ganti kata "iPad" secara otomatis,
+// termasuk teks notifikasi yang berubah-ubah.
+if (DEV !== 'iPad') {
+  const fix = node => {
+    const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      if (t.nodeValue.includes('iPad')) t.nodeValue = t.nodeValue.replace(/iPad/g, DEV);
+    }
+    if (node.querySelectorAll) node.querySelectorAll('[placeholder]').forEach(el => {
+      if (el.placeholder.includes('iPad')) el.placeholder = el.placeholder.replace(/iPad/g, DEV);
+    });
+  };
+  ['#menu', '#settings', '#clipPanel', '#clipToast', '#login', '#voicePanel'].forEach(sel => {
+    const el = $(sel); if (!el) return;
+    fix(el);
+    new MutationObserver(() => fix(el)).observe(el, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+const DEFS = [];
+function makeKey(def) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'k ' + (def.cls || '');
+  b.dataset.i = DEFS.push(def) - 1;
+  if (def.type === 'char' && def.label === undefined) {
+    b.classList.add('dual');
+    b.innerHTML = '<span class="up"></span><span class="lo"></span>';
+    b.firstChild.textContent = def.shift; b.lastChild.textContent = def.base;
+    b.setAttribute('aria-label', def.base);
+  } else {
+    b.textContent = def.label;
+    if (def.type === 'char' && def.base === ' ') b.setAttribute('aria-label', 'spasi');
+  }
+  if (def.type === 'mod') b.dataset.mod = def.m;
+  if (def.type === 'caps') b.id = 'capsKey';
+  if (def.type === 'voice') {
+    // Ikon mikrofon garis, warnanya mengikuti tulisan tuts (putih), bukan emoji berwarna.
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+      + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/>'
+      + '<path d="M12 18v3"/><path d="M9 21h6"/></svg>';
+    b.setAttribute('aria-label', 'Ketik dengan suara');
+  }
+  return b;
+}
+function buildKeys() {
+  keysEl.textContent = '';
+  DEFS.length = 0;
+  keysEl.classList.toggle('compact', KB.compact);
+  const rows = KB.compact ? LAYOUT_COMPACT[KB.layer] : LAYOUT_FULL;
+  rows.forEach(r => r.forEach(def => {
+    const span = `span ${def.w || 4}`;
+    if (def.type === 'gap') {
+      const g = document.createElement('div'); g.style.gridColumn = span; keysEl.append(g);
+    } else if (def.type === 'arrows') {
+      const box = document.createElement('div');
+      box.className = 'arrows'; box.style.gridColumn = span;
+      box.append(makeKey(sp('ArrowUp', '▲', 4, '', true)), makeKey(sp('ArrowDown', '▼', 4, '', true)));
+      keysEl.append(box);
+    } else {
+      const b = makeKey(def); b.style.gridColumn = span;
+      if (def.type === 'layer' && def.to === KB.layer) b.classList.add('on');
+      keysEl.append(b);
+    }
+  }));
+}
+buildKeys();
+
+// Modifier: state 0 = mati, 1 = sekali pakai, 2 = dikunci. held = sedang ditahan jari.
+const MOD_ORDER = ['Control', 'Alt', 'Shift', 'Meta'];
+const M = {};
+MOD_ORDER.forEach(m => { M[m] = { state: 0, held: 0, used: false, downAt: 0 }; });
+let capsOn = false;
+
+function modActive(m) { return M[m].held > 0 || M[m].state > 0; }
+function updateModUI() {
+  keysEl.querySelectorAll('[data-mod]').forEach(b => {
+    const s = M[b.dataset.mod];
+    b.classList.toggle('on', s.state > 0 || s.held > 0);
+    b.classList.toggle('lock', s.state === 2);
+  });
+  const caps = $('#capsKey');
+  if (caps) caps.classList.toggle('lock', capsOn);
+}
+
+function modDown(m) {
+  const s = M[m]; s.held++; s.used = false; s.downAt = performance.now();
+  updateModUI();
+}
+function modUp(m) {
+  const s = M[m]; s.held = Math.max(0, s.held - 1);
+  if (s.held === 0 && !s.used) {
+    const long = performance.now() - s.downAt > 400;
+    if (m === 'Meta') {
+      if (s.state > 0) s.state = 0;
+      else if (long) s.state = 1;                 // tahan: siap untuk kombinasi Win+...
+      else send({ t: 'key', k: 'Meta' });         // ketuk: buka menu Start
+    } else {
+      s.state = (s.state + 1) % 3;                // mati -> sekali -> kunci -> mati
+    }
+  }
+  updateModUI();
+}
+
+function consumeMods() {
+  MOD_ORDER.forEach(m => {
+    const s = M[m];
+    if (s.held > 0) s.used = true;
+    if (s.state === 1) s.state = 0;
+  });
+  updateModUI();
+}
+
+function pressKey(def) {
+  const active = MOD_ORDER.filter(modActive);
+  const shift = active.includes('Shift');
+  const chord = active.filter(m => m !== 'Shift');
+  if (def.type === 'special') {
+    if (active.length) send({ t: 'combo', keys: [...active, def.k] });
+    else send({ t: 'key', k: def.k });
+  } else if (def.type === 'char') {
+    if (chord.length) {
+      send({ t: 'combo', keys: [...active, def.base] });
+    } else {
+      let c = shift ? def.shift : def.base;
+      if (capsOn && /^[a-z]$/.test(def.base)) c = shift ? def.base : def.base.toUpperCase();
+      send({ t: 'text', s: c });
+    }
+  }
+  consumeMods();
+}
+
+/* Suara ketikan: dibuat langsung dengan Web Audio, tanpa file suara. */
+let actx = null, noiseBuf = null;
+function unlockAudio() {
+  if (!S.sound) return;
+  try {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+      noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.06), actx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    }
+    if (actx.state === 'suspended') actx.resume();
+  } catch { actx = null; }
+}
+/* Bahan dasar suara: derau pendek yang disaring, dan nada yang meluruh. */
+const jitter = (v, r) => v * (1 - r + Math.random() * r * 2);
+function noiseHit(out, t, { type = 'bandpass', freq, q = 1, gain = 1, dur, rate = 1, at = 0 }) {
+  const src = actx.createBufferSource(); src.buffer = noiseBuf;
+  src.playbackRate.value = jitter(rate, 0.1);
+  const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = jitter(freq, 0.08); f.Q.value = q;
+  const g = actx.createGain();
+  g.gain.setValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + dur);
+  src.connect(f).connect(g).connect(out);
+  src.start(t + at); src.stop(t + at + dur + 0.02);
+}
+function toneHit(out, t, { wave = 'sine', f0, f1 = f0, gain = 0.3, dur, at = 0, glide = dur }) {
+  const o = actx.createOscillator(); o.type = wave;
+  o.frequency.setValueAtTime(f0, t + at);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + at + glide);
+  const g = actx.createGain();
+  g.gain.setValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + dur);
+  o.connect(g).connect(out);
+  o.start(t + at); o.stop(t + at + dur + 0.02);
+}
+const RETRO_NOTES = [523.25, 587.33, 659.25, 783.99, 880];   // C D E G A (pentatonik)
+const SOUND_STYLES = {
+  // Laptop: klik tipis + "dug" kecil (suara bawaan sebelumnya)
+  laptop(out, t, big) {
+    noiseHit(out, t, { freq: big ? 1500 : 2600, q: 1.1, dur: big ? 0.07 : 0.045 });
+    toneHit(out, t, { f0: big ? 150 : 220, f1: big ? 90 : 130, gain: big ? 0.5 : 0.3, dur: 0.06, glide: 0.05 });
+  },
+  // Mekanik: "klik" tajam saat tuts turun, lalu "tok" dalam saat menyentuh dasar
+  mech(out, t, big) {
+    noiseHit(out, t, { type: 'highpass', freq: 3800, q: 0.7, gain: 0.9, dur: 0.018 });
+    noiseHit(out, t, { freq: big ? 900 : 1300, q: 2.2, gain: 1.1, dur: big ? 0.09 : 0.06, at: 0.012 });
+    toneHit(out, t, { wave: 'triangle', f0: big ? 120 : 170, f1: big ? 70 : 100, gain: big ? 0.6 : 0.42, dur: 0.08, at: 0.012 });
+  },
+  // Mesin tik: hentakan logam yang nyaring; Enter berbunyi "ting"
+  type(out, t, big) {
+    noiseHit(out, t, { freq: 1900, q: 0.8, gain: 1.2, dur: 0.06, rate: 0.8 });
+    toneHit(out, t, { f0: jitter(2900, 0.04), gain: 0.05, dur: 0.09 });
+    toneHit(out, t, { f0: jitter(4300, 0.04), gain: 0.035, dur: 0.07 });
+    toneHit(out, t, { wave: 'triangle', f0: 260, f1: 140, gain: 0.35, dur: 0.05 });
+    if (big) {
+      toneHit(out, t, { f0: 2093, gain: 0.22, dur: 0.9, at: 0.06 });
+      toneHit(out, t, { f0: 4186, gain: 0.06, dur: 0.5, at: 0.06 });
+    }
+  },
+  // Lembut: tuts karet yang empuk dan pelan
+  soft(out, t, big) {
+    noiseHit(out, t, { type: 'lowpass', freq: big ? 700 : 950, q: 0.6, gain: 0.7, dur: 0.035 });
+    toneHit(out, t, { f0: big ? 110 : 140, f1: big ? 75 : 95, gain: big ? 0.35 : 0.25, dur: 0.05 });
+  },
+  // Gelembung: "pop" kecil yang naik nadanya
+  pop(out, t, big) {
+    const f = big ? 330 : jitter(520, 0.12);
+    toneHit(out, t, { f0: f, f1: f * 2.2, gain: 0.45, dur: 0.07, glide: 0.04 });
+  },
+  // Retro 8-bit: bunyi "blip" seperti gim lama, nada acak yang tetap enak didengar
+  retro(out, t, big) {
+    if (big) {
+      toneHit(out, t, { wave: 'square', f0: 392, gain: 0.12, dur: 0.06 });
+      toneHit(out, t, { wave: 'square', f0: 784, gain: 0.12, dur: 0.08, at: 0.06 });
+    } else {
+      const n = RETRO_NOTES[Math.floor(Math.random() * RETRO_NOTES.length)];
+      toneHit(out, t, { wave: 'square', f0: n, gain: 0.1, dur: 0.05 });
+    }
+  },
+};
+function keySound(kind) {
+  if (!S.sound || !actx || actx.state !== 'running') return;
+  const style = SOUND_STYLES[S.soundStyle] || SOUND_STYLES.laptop;
+  const t = actx.currentTime;
+  const big = kind === 'big';
+  const out = actx.createGain();
+  // Volume 70% = kekuatan suara bawaan sebelumnya
+  out.gain.value = (big ? 0.55 : 0.45) * (S.soundVol / 70);
+  out.connect(actx.destination);
+  style(out, t, big);
+}
+
+const BIG_KEYS = new Set(['Enter', 'Backspace', 'Tab']);
+const pressedKeys = new Map();   // pointerId -> { el, def, repeat }
+
+function keyDown(e) {
+  const el = e.target.closest('.k');
+  if (!el || !S.authed) return;
+  e.preventDefault();
+  closeMenus();
+  unlockAudio();
+  try { el.setPointerCapture(e.pointerId); } catch {}
+  const def = DEFS[el.dataset.i];
+  el.classList.add('down');
+  const big = def.type === 'mod' || def.type === 'caps' || BIG_KEYS.has(def.k) || def.base === ' ';
+  keySound(big ? 'big' : 'normal');
+  if (navigator.vibrate) navigator.vibrate(8);
+  const p = { el, def, repeat: null };
+  if (def.type === 'ipad') { /* dijalankan saat jari diangkat (izin clipboard iOS) */ }
+  else if (def.type === 'layer') { KB.layer = def.to; buildKeys(); updateModUI(); }
+  else if (def.type === 'voice') { /* dijalankan saat jari diangkat (izin mikrofon) */ }
+  else if (def.type === 'mod') modDown(def.m);
+  else if (def.type === 'caps') { capsOn = !capsOn; updateModUI(); }
+  else {
+    pressKey(def);
+    if (def.repeat) {
+      // Tahan untuk mengulang, seperti keyboard sungguhan.
+      p.repeat = setTimeout(function rep() {
+        pressKey(def);
+        p.repeat = setTimeout(rep, 55);
+      }, 420);
+    }
+  }
+  pressedKeys.set(e.pointerId, p);
+}
+function keyUp(e) {
+  const p = pressedKeys.get(e.pointerId);
+  if (!p) return;
+  pressedKeys.delete(e.pointerId);
+  clearTimeout(p.repeat);
+  p.el.classList.remove('down');
+  if (p.def.type === 'mod') modUp(p.def.m);
+  else if (p.def.type === 'ipad' && e.type === 'pointerup') pasteFromDevice();
+  else if (p.def.type === 'voice' && e.type === 'pointerup') toggleVoice();
+}
+deck.addEventListener('pointerdown', keyDown);
+deck.addEventListener('pointerup', keyUp);
+deck.addEventListener('pointercancel', keyUp);
+deck.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+deck.addEventListener('contextmenu', e => e.preventDefault());
+
+function isPortrait() { return window.innerHeight >= window.innerWidth; }
+function kbWanted() { return isPortrait() ? S.kbPortrait : S.kbLandscape; }
+
+const app = $('#app'), stage = $('#stage');
+const PAD_MIN = 170;   // tinggi minimum trackpad + tombol klik
+
+const COMPACT_MAX = 640;  // lebar layar (px) di bawah ini memakai keyboard ringkas
+
+function layoutKb() {
+  const on = kbWanted();
+  const portrait = isPortrait();
+  document.body.classList.toggle('kb-on', on);
+  document.body.classList.toggle('pad-on', portrait);   // trackpad hanya saat tegak
+  $('#kbBtn').classList.toggle('on', on);
+  // HP tegak (layar sempit): keyboard ringkas. Tablet / HP miring: keyboard laptop lengkap.
+  const compact = window.innerWidth < COMPACT_MAX;
+  if (compact !== KB.compact) {
+    KB.compact = compact; KB.layer = 'abc';
+    buildKeys(); updateModUI();
+  }
+  if (on) {
+    const w = keysEl.clientWidth || window.innerWidth - 12;
+    let kh;
+    if (compact) {
+      // 10 tombol per baris: tuts cukup besar untuk jari.
+      kh = Math.max(38, Math.min((w / 10) * 1.35, 58, window.innerHeight * 0.07));
+    } else {
+      const unit = w / 15;
+      // Tinggi tuts mengikuti lebar, tapi dibatasi supaya layar tetap lega.
+      kh = Math.max(30, Math.min(unit * (portrait ? 0.92 : 0.72), portrait ? 62 : 46, window.innerHeight * 0.075));
+    }
+    keysEl.style.setProperty('--kh', kh.toFixed(1) + 'px');
+  }
+  if (portrait) {
+    // Area layar dibuat pas setinggi gambar layar laptop, supaya keyboard
+    // menempel tepat di bawahnya. Sisa ruang di bawah menjadi trackpad.
+    const top = parseFloat(getComputedStyle(app).paddingTop) || 0;
+    const avail = app.clientHeight - top - (on ? deck.offsetHeight : 0) - PAD_MIN;
+    const ideal = app.clientWidth * S.screenH / S.screenW;
+    stage.style.flex = `0 0 ${Math.round(Math.max(120, Math.min(ideal, avail)))}px`;
+  } else {
+    stage.style.flex = '';
+  }
+  resize();
+}
+
+/* ---------- Mulai ---------- */
+S.peerId = store.get('peerId', '');
+// Dibuka dari link yang dibagikan (…/clay/?id=123456789): ID sudah terisi, tinggal PIN.
+if (LINK_ID.length === 9) {
+  const known = devices.find(d => d.pid === LINK_ID);
+  if (S.peerId !== LINK_ID) store.set('pin', known && known.pin || '');  // PIN laptop lain tidak dipakai untuk ID ini
+  S.peerId = LINK_ID; store.set('peerId', LINK_ID);
+  history.replaceState(null, '', location.pathname);   // link bersih kalau ditambahkan ke Layar Utama
+}
+if (S.peerId) $('#peerId').value = S.peerId.replace(/(\d{3})(?=\d)/g, '$1 ');
+if (!STANDALONE) {
+  // Dibuka dari alamat laptop sendiri: ID boleh dikosongkan.
+  $('#loginIntro').textContent = 'Masukkan PIN laptop. ID komputer hanya perlu diisi jika tersambung dari luar tanpa Tailscale.';
+  $('#peerId').placeholder = 'ID komputer (boleh kosong)';
+}
+renderDevices();
+const savedPin = store.get('pin', '');
+if (savedPin) {
+  $('#pin').value = savedPin;
+  if (!STANDALONE || S.peerId) connect(savedPin);
+} else if (LINK_ID.length === 9) {
+  $('#loginMsg').textContent = 'ID sudah terisi. Masukkan PIN dari pemilik laptop, lalu ketuk Hubungkan.';
+}
+layoutKb();
+})();
+</script>
+</body>
+</html>
