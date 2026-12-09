@@ -661,7 +661,8 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
       <button class="tile" id="zoomBtn" role="menuitem"><span class="ti">🔍</span><span class="tl">Ukuran asli</span></button>
       <button class="tile" id="audioBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🔈</span><span class="tl">Suara laptop</span></button>
       <button class="tile" id="micBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🎙</span><span class="tl">Mic ke laptop</span></button>
-      <button class="tile" id="camBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">📷</span><span class="tl">Kamera ke laptop</span></button>
+      <button class="tile" id="camBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">📷</span><span class="tl">Jadi webcam laptop</span></button>
+      <button class="tile" id="pcCamBtn" role="menuitem"><span class="ti">🎥</span><span class="tl">Buka kamera laptop</span></button>
       <button class="tile" id="voiceBtn" role="menuitem"><span class="ti">🎤</span><span class="tl">Ketik suara</span></button>
       <button class="tile" id="clipBtn" role="menuitem"><span class="ti">📋</span><span class="tl">Clipboard</span></button>
       <button class="tile" id="pasteDevBtn" role="menuitem"><span class="ti">⤵</span><span class="tl">Tempel dari iPad</span></button>
@@ -906,6 +907,8 @@ function connect(pin) {
         onMicResult(m);
       } else if (m.t === 'camres') {
         onCamResult(m);
+      } else if (m.t === 'launchres') {
+        onLaunchResult(m);
       } else if (m.t === 'updres') {
         onUpdateResult(m);
       } else if (m.t === 'clipfile') {
@@ -2248,7 +2251,7 @@ const CAM = { stream: null, timer: 0, facing: 'user', pending: false, busy: fals
 
 function updateCamUI() {
   const on = !!CAM.stream && !CAM.pending;
-  setTile($('#camBtn'), '📷', on ? 'Kamera ke laptop · nyala' : 'Kamera ke laptop');
+  setTile($('#camBtn'), '📷', on ? 'Jadi webcam · nyala' : 'Jadi webcam laptop');
   $('#camBtn').classList.toggle('on', on);
   $('#camBtn').setAttribute('aria-checked', String(on));
   $('#camBox').hidden = !on;
@@ -2348,6 +2351,17 @@ $('#camBtn').addEventListener('click', () => {
   if (CAM.stream || CAM.pending) camStop(); else camStart();
 });
 $('#camOff').addEventListener('click', camStop);
+
+/* ---------- Tombol cepat: buka aplikasi Kamera di laptop ---------- */
+// Laptop membuka aplikasi Kamera Windows; tampilannya terlihat langsung di layar remote.
+$('#pcCamBtn').addEventListener('click', () => {
+  setMenu(false);
+  send({ t: 'launch', app: 'camera' });
+});
+function onLaunchResult(m) {
+  if (m.ok) notify(m.name + ' laptop dibuka', 'Tunggu sebentar sampai aplikasinya muncul di layar.', '', 3000);
+  else notify(m.name + ' laptop gagal dibuka', 'Coba buka lewat menu Start di laptop.', '', 6000);
+}
 $('#camFlip').addEventListener('click', async () => {
   CAM.facing = CAM.facing === 'user' ? 'environment' : 'user';
   try {
