@@ -361,6 +361,23 @@ a.file-open { display: flex; align-items: center; justify-content: center; flex:
   cursor: pointer;
 }
 #micBadge[hidden], .hidden-app #micBadge { display: none; }
+/* Interkom: dengarkan mic laptop, tahan tombol untuk bicara lewat speaker laptop */
+#talkBox {
+  position: absolute; right: 12px; bottom: 16px; z-index: 6; width: 210px;
+  padding: 10px; border-radius: 14px; background: rgba(20, 20, 24, 0.88); color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+#talkBox[hidden], .hidden-app #talkBox { display: none; }
+#talkBox .talk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+#talkOff { width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.15);
+  color: #fff; cursor: pointer; }
+#talkHold {
+  width: 100%; padding: 16px 8px; border-radius: 12px; border: 0; font-size: 15px; font-weight: 700;
+  background: var(--accent, #2b7cff); color: #fff; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#talkHold.talking { background: var(--danger); transform: scale(0.98); }
 /* Pratinjau kamera yang sedang dikirim ke laptop sebagai webcam */
 #camBox {
   position: absolute; top: 40px; left: 12px; z-index: 6; width: 132px;
@@ -555,6 +572,11 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
 
 <div id="status">Menghubungkan…</div>
 <button id="micBadge" type="button" hidden aria-label="Mic ke laptop aktif. Ketuk untuk mematikan">● MIC</button>
+<div id="talkBox" hidden role="group" aria-label="Interkom dengan orang di dekat laptop">
+  <div class="talk-head"><span id="talkState">📞 Interkom · mendengarkan</span>
+    <button id="talkOff" type="button" aria-label="Tutup interkom">✕</button></div>
+  <button id="talkHold" type="button">🎙 Tahan untuk bicara</button>
+</div>
 <div id="camBox" hidden aria-label="Kamera ke laptop aktif">
   <video id="camVideo" playsinline muted autoplay></video>
   <span class="cam-live">● KAMERA</span>
@@ -662,6 +684,7 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
       <button class="tile" id="audioBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🔈</span><span class="tl">Suara laptop</span></button>
       <button class="tile" id="micBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🎙</span><span class="tl">Mic ke laptop</span></button>
       <button class="tile" id="camBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">📷</span><span class="tl">Jadi webcam laptop</span></button>
+      <button class="tile" id="talkBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">📞</span><span class="tl">Interkom</span></button>
       <button class="tile" id="pcCamBtn" role="menuitem"><span class="ti">🎥</span><span class="tl">Buka kamera laptop</span></button>
       <button class="tile" id="voiceBtn" role="menuitem"><span class="ti">🎤</span><span class="tl">Ketik suara</span></button>
       <button class="tile" id="clipBtn" role="menuitem"><span class="ti">📋</span><span class="tl">Clipboard</span></button>
@@ -884,6 +907,7 @@ function connect(pin) {
         if (S.audioOn) send({ t: 'audio', on: true, q: S.audioQ });  // lanjutkan suara setelah tersambung ulang
         if (MIC.stream) send({ t: 'mic', on: true });                 // lanjutkan mic setelah tersambung ulang
         if (CAM.stream) send({ t: 'cam', on: true });                 // lanjutkan kamera setelah tersambung ulang
+        if (TALK.on) send({ t: 'talk', on: true });                   // lanjutkan interkom setelah tersambung ulang
         // Baru selesai memperbarui: muat ulang supaya tampilan versi baru dipakai.
         try { if (sessionStorage.getItem('rp_reload')) { sessionStorage.removeItem('rp_reload'); location.reload(); return; } } catch {}
         showUpdateInfo(m.upd);
@@ -907,6 +931,8 @@ function connect(pin) {
         onMicResult(m);
       } else if (m.t === 'camres') {
         onCamResult(m);
+      } else if (m.t === 'talkres') {
+        onTalkResult(m);
       } else if (m.t === 'launchres') {
         onLaunchResult(m);
       } else if (m.t === 'updres') {
@@ -986,6 +1012,7 @@ function showLogin(msg) {
   // Kembali ke layar masuk: jangan biarkan kamera/mic iPad terus menyala.
   if (CAM.stream || CAM.pending) { CAM.pending = false; camCleanup(); updateCamUI(); }
   if (MIC.stream || MIC.pending) { MIC.pending = false; micCleanup(); updateMicUI(); }
+  if (TALK.on || TALK.pending) { TALK.pending = false; talkCleanup(); updateTalkUI(); }
   document.body.classList.add('hidden-app');
   $('#login').classList.remove('hidden');
   loginMsg(msg, true);
@@ -2100,8 +2127,10 @@ function audioUnlock() {
 }
 
 function onAudio(buf) {
-  if (!S.audioOn || !A.ctx || A.ctx.state !== 'running') return;
   const dv = new DataView(buf);
+  // Kolom cadangan 1 = suara mic laptop (interkom), 0 = suara yang diputar laptop.
+  const fromMic = dv.getUint16(10, true) === 1;
+  if (!(fromMic ? TALK.on : S.audioOn) || !A.ctx || A.ctx.state !== 'running') return;
   const rate = dv.getUint32(4, true), ch = dv.getUint16(8, true) || 1;
   const pcm = new Int16Array(buf, 12, (buf.byteLength - 12) >> 1);
   const frames = Math.floor(pcm.length / ch);
@@ -2114,10 +2143,12 @@ function onAudio(buf) {
   const src = A.ctx.createBufferSource();
   src.buffer = ab; src.connect(A.ctx.destination);
   const now = A.ctx.currentTime;
+  // Dua aliran (suara laptop dan mic laptop) punya antrean sendiri supaya tidak saling potong.
+  const key = fromMic ? 'nextMic' : 'next';
   // Penyangga kecil (~150 ms) supaya tidak putus-putus; kalau tertinggal jauh, kejar lagi.
-  if (A.next < now + 0.02 || A.next > now + 0.6) A.next = now + 0.15;
-  src.start(A.next);
-  A.next += ab.duration;
+  if (!(A[key] >= now + 0.02) || A[key] > now + 0.6) A[key] = now + 0.15;
+  src.start(A[key]);
+  A[key] += ab.duration;
 }
 
 function updateAudioBtn() {
@@ -2150,6 +2181,29 @@ updateAudioBtn();
 // (VB-CABLE), sehingga bisa dipakai WhatsApp (voice note), Zoom, browser, dll.
 // Format kiriman: "RPM1" + laju sampel (uint32) + kanal (uint16) + cadangan (uint16) + PCM 16-bit.
 const MIC = { stream: null, ctx: null, proc: null, rate: 24000, pending: false };
+
+// Kirim satu potongan suara mic tablet ke laptop. dest 0 = mic virtual (VB-CABLE),
+// 1 = speaker laptop (interkom); disimpan di kolom cadangan header "RPM1".
+function sendMicPcm(input, ratio, rate, dest) {
+  if (!S.authed || !S.ws || S.ws.readyState !== 1) return;
+  if (S.ws.bufferedAmount > 96 * 1024) return;  // koneksi lambat: lewati supaya tidak telat
+  const n = Math.floor(input.length / ratio);
+  const buf = new ArrayBuffer(12 + n * 2);
+  const dv = new DataView(buf);
+  [82, 80, 77, 49].forEach((b, i) => dv.setUint8(i, b));  // "RPM1"
+  dv.setUint32(4, rate, true); dv.setUint16(8, 1, true); dv.setUint16(10, dest, true);
+  const out = new Int16Array(buf, 12, n);
+  for (let i = 0; i < n; i++) {
+    // Turunkan laju sampel: rata-rata beberapa sampel (sekaligus meredam desis).
+    const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    for (let j = a; j < b; j++) sum += input[j];
+    const v = Math.max(-1, Math.min(1, sum / (b - a)));
+    out[i] = v < 0 ? v * 32768 : v * 32767;
+  }
+  S.ws.send(buf);
+  S.bytesUp += buf.byteLength;
+}
 
 function updateMicUI() {
   const on = !!MIC.stream;
@@ -2196,27 +2250,7 @@ function onMicResult(m) {
   const src = ctx.createMediaStreamSource(MIC.stream);
   const proc = ctx.createScriptProcessor(2048, 1, 1);
   const ratio = ctx.sampleRate / MIC.rate;
-  proc.onaudioprocess = e => {
-    if (!S.authed || !S.ws || S.ws.readyState !== 1) return;
-    if (S.ws.bufferedAmount > 96 * 1024) return;  // koneksi lambat: lewati supaya tidak telat
-    const input = e.inputBuffer.getChannelData(0);
-    const n = Math.floor(input.length / ratio);
-    const buf = new ArrayBuffer(12 + n * 2);
-    const dv = new DataView(buf);
-    [82, 80, 77, 49].forEach((b, i) => dv.setUint8(i, b));  // "RPM1"
-    dv.setUint32(4, MIC.rate, true); dv.setUint16(8, 1, true);
-    const out = new Int16Array(buf, 12, n);
-    for (let i = 0; i < n; i++) {
-      // Turunkan laju sampel: rata-rata beberapa sampel (sekaligus meredam desis).
-      const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
-      let sum = 0;
-      for (let j = a; j < b; j++) sum += input[j];
-      const v = Math.max(-1, Math.min(1, sum / (b - a)));
-      out[i] = v < 0 ? v * 32768 : v * 32767;
-    }
-    S.ws.send(buf);
-    S.bytesUp += buf.byteLength;
-  };
+  proc.onaudioprocess = e => sendMicPcm(e.inputBuffer.getChannelData(0), ratio, MIC.rate, 0);
   const mute = ctx.createGain(); mute.gain.value = 0;  // ScriptProcessor harus tersambung agar berjalan
   src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
   MIC.proc = proc; MIC.src = src;
@@ -2351,6 +2385,107 @@ $('#camBtn').addEventListener('click', () => {
   if (CAM.stream || CAM.pending) camStop(); else camStart();
 });
 $('#camOff').addEventListener('click', camStop);
+
+/* ---------- Interkom: ngobrol dengan orang di dekat laptop ---------- */
+// Selama interkom menyala, suara mic laptop terus terdengar di iPad. Tahan tombol
+// "Tahan untuk bicara" supaya suara Anda keluar dari speaker laptop (seperti walkie-talkie);
+// laptop membisukan mic-nya sebentar selama itu supaya suara Anda tidak menggema kembali.
+const TALK = { on: false, pending: false, stream: null, src: null, proc: null, holding: false,
+               rate: 24000, told: false };
+
+function updateTalkUI() {
+  setTile($('#talkBtn'), '📞', TALK.on ? 'Interkom · nyala' : 'Interkom');
+  $('#talkBtn').classList.toggle('on', TALK.on);
+  $('#talkBtn').setAttribute('aria-checked', String(TALK.on));
+  $('#talkBox').hidden = !TALK.on;
+  $('#talkHold').classList.toggle('talking', TALK.holding);
+  $('#talkHold').textContent = TALK.holding ? '🔴 Bicara… lepas untuk mendengar' : '🎙 Tahan untuk bicara';
+  $('#talkState').textContent = TALK.holding ? '📞 Interkom · Anda bicara' : '📞 Interkom · mendengarkan';
+}
+
+async function talkStart() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.isSecureContext) {
+    notify('Interkom tidak tersedia', 'Buka CLAY lewat alamat https (aplikasi yang terpasang).', '', 7000);
+    return;
+  }
+  if (!audioUnlock()) return;   // satu AudioContext untuk mendengar dan merekam (aturan iOS)
+  // iOS: mode rekam-dan-putar supaya mic iPad dan suara laptop bisa jalan bersamaan.
+  if (navigator.audioSession) { try { navigator.audioSession.type = 'play-and-record'; } catch {} }
+  TALK.pending = true;
+  try {
+    TALK.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+  } catch (err) {
+    TALK.pending = false; talkCleanup(); updateTalkUI();
+    notify('Izin mikrofon ditolak', 'Izinkan mikrofon untuk CLAY di pengaturan ' + DEV + ', lalu coba lagi.', '', 8000);
+    return;
+  }
+  send({ t: 'talk', on: true });   // jawabannya di onTalkResult
+}
+
+function onTalkResult(m) {
+  TALK.pending = false;
+  if (!m.ok) {
+    talkCleanup(); updateTalkUI();
+    notify(m.reason === 'nospk' ? 'Speaker laptop tidak ditemukan' : 'Mikrofon laptop tidak ditemukan',
+      'Periksa pengaturan suara di laptop, lalu coba lagi.', '', 8000);
+    return;
+  }
+  if (!TALK.stream) { send({ t: 'talk', on: false }); return; }   // sudah ditutup sambil menunggu
+  TALK.on = true;
+  if (!TALK.proc) {
+    const ctx = A.ctx;
+    if (ctx.state !== 'running') ctx.resume();
+    const src = ctx.createMediaStreamSource(TALK.stream);
+    const proc = ctx.createScriptProcessor(2048, 1, 1);
+    const ratio = ctx.sampleRate / TALK.rate;
+    proc.onaudioprocess = e => {
+      if (TALK.holding) sendMicPcm(e.inputBuffer.getChannelData(0), ratio, TALK.rate, 1);
+    };
+    const mute = ctx.createGain(); mute.gain.value = 0;  // ScriptProcessor harus tersambung agar berjalan
+    src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+    TALK.src = src; TALK.proc = proc;
+  }
+  updateTalkUI();
+  if (!TALK.told) {
+    TALK.told = true;
+    notify('Interkom menyala', 'Suara di sekitar laptop terdengar di ' + DEV + '.',
+      'Tahan tombol biru untuk bicara lewat speaker laptop.', 7000);
+  }
+}
+
+function talkCleanup() {
+  TALK.on = TALK.holding = false;
+  try { TALK.proc && TALK.proc.disconnect(); } catch {}
+  try { TALK.src && TALK.src.disconnect(); } catch {}
+  if (TALK.stream) TALK.stream.getTracks().forEach(t => t.stop());
+  TALK.stream = TALK.src = TALK.proc = null;
+  A.nextMic = 0;
+  if (navigator.audioSession && !MIC.stream) { try { navigator.audioSession.type = S.audioOn ? 'playback' : 'auto'; } catch {} }
+}
+
+function talkStop() {
+  send({ t: 'talk', on: false });
+  talkCleanup(); updateTalkUI();
+}
+
+$('#talkBtn').addEventListener('click', () => {
+  setMenu(false);
+  if (TALK.on || TALK.pending) talkStop(); else talkStart();
+});
+$('#talkOff').addEventListener('click', talkStop);
+const talkHold = $('#talkHold');
+talkHold.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { talkHold.setPointerCapture(e.pointerId); } catch {}
+  if (A.ctx && A.ctx.state !== 'running') A.ctx.resume();
+  TALK.holding = true; updateTalkUI();
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => talkHold.addEventListener(t, () => {
+  if (TALK.holding) { TALK.holding = false; updateTalkUI(); }
+}));
+talkHold.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- Tombol cepat: buka aplikasi Kamera di laptop ---------- */
 // Laptop membuka aplikasi Kamera Windows; tampilannya terlihat langsung di layar remote.
