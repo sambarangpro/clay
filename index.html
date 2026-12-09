@@ -361,6 +361,25 @@ a.file-open { display: flex; align-items: center; justify-content: center; flex:
   cursor: pointer;
 }
 #micBadge[hidden], .hidden-app #micBadge { display: none; }
+/* Pratinjau kamera yang sedang dikirim ke laptop sebagai webcam */
+#camBox {
+  position: absolute; top: 40px; left: 12px; z-index: 6; width: 132px;
+  border-radius: 10px; overflow: hidden; background: #000;
+  box-shadow: 0 0 0 2px var(--danger), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+#camBox[hidden], .hidden-app #camBox { display: none; }
+#camVideo { display: block; width: 100%; max-height: 176px; object-fit: cover; }
+#camVideo.mirror { transform: scaleX(-1); }   /* kamera depan tampil seperti cermin */
+#camBox .cam-live {
+  position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 6px;
+  background: var(--danger); color: #fff; font-size: 10px; font-weight: 700;
+}
+#camBox button {
+  position: absolute; top: 4px; width: 30px; height: 30px; border-radius: 50%; border: 0;
+  background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 14px; cursor: pointer;
+}
+#camFlip { left: 4px; }
+#camOff { right: 4px; }
 
 /* Pil kecil di atas layar */
 #voicePanel {
@@ -536,6 +555,12 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
 
 <div id="status">Menghubungkan…</div>
 <button id="micBadge" type="button" hidden aria-label="Mic ke laptop aktif. Ketuk untuk mematikan">● MIC</button>
+<div id="camBox" hidden aria-label="Kamera ke laptop aktif">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <span class="cam-live">● KAMERA</span>
+  <button id="camFlip" type="button" aria-label="Ganti kamera depan/belakang">🔄</button>
+  <button id="camOff" type="button" aria-label="Matikan kamera ke laptop">✕</button>
+</div>
 <div id="lost">Koneksi terputus. Mencoba lagi…</div>
 
 <!-- Tepi kanan: geser ke kiri (atau ketuk gagangnya) untuk membuka menu -->
@@ -636,6 +661,7 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
       <button class="tile" id="zoomBtn" role="menuitem"><span class="ti">🔍</span><span class="tl">Ukuran asli</span></button>
       <button class="tile" id="audioBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🔈</span><span class="tl">Suara laptop</span></button>
       <button class="tile" id="micBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">🎙</span><span class="tl">Mic ke laptop</span></button>
+      <button class="tile" id="camBtn" role="menuitemcheckbox" aria-checked="false"><span class="ti">📷</span><span class="tl">Kamera ke laptop</span></button>
       <button class="tile" id="voiceBtn" role="menuitem"><span class="ti">🎤</span><span class="tl">Ketik suara</span></button>
       <button class="tile" id="clipBtn" role="menuitem"><span class="ti">📋</span><span class="tl">Clipboard</span></button>
       <button class="tile" id="pasteDevBtn" role="menuitem"><span class="ti">⤵</span><span class="tl">Tempel dari iPad</span></button>
@@ -856,6 +882,7 @@ function connect(pin) {
         S.authed = true; S.wantConnected = true; S.ut = m.ut || ''; S.retries = 0;
         if (S.audioOn) send({ t: 'audio', on: true, q: S.audioQ });  // lanjutkan suara setelah tersambung ulang
         if (MIC.stream) send({ t: 'mic', on: true });                 // lanjutkan mic setelah tersambung ulang
+        if (CAM.stream) send({ t: 'cam', on: true });                 // lanjutkan kamera setelah tersambung ulang
         // Baru selesai memperbarui: muat ulang supaya tampilan versi baru dipakai.
         try { if (sessionStorage.getItem('rp_reload')) { sessionStorage.removeItem('rp_reload'); location.reload(); return; } } catch {}
         showUpdateInfo(m.upd);
@@ -877,6 +904,8 @@ function connect(pin) {
         onLaptopClip(m);
       } else if (m.t === 'micres') {
         onMicResult(m);
+      } else if (m.t === 'camres') {
+        onCamResult(m);
       } else if (m.t === 'updres') {
         onUpdateResult(m);
       } else if (m.t === 'clipfile') {
@@ -951,6 +980,9 @@ function loginMsg(text, err) {
 
 function showLogin(msg) {
   saveThumb();   // simpan tampilan layar terakhir sebelum kembali ke daftar perangkat
+  // Kembali ke layar masuk: jangan biarkan kamera/mic iPad terus menyala.
+  if (CAM.stream || CAM.pending) { CAM.pending = false; camCleanup(); updateCamUI(); }
+  if (MIC.stream || MIC.pending) { MIC.pending = false; micCleanup(); updateMicUI(); }
   document.body.classList.add('hidden-app');
   $('#login').classList.remove('hidden');
   loginMsg(msg, true);
@@ -2207,6 +2239,125 @@ $('#micBtn').addEventListener('click', () => {
   if (MIC.stream || MIC.pending) micStop(); else micStart();
 });
 $('#micBadge').addEventListener('click', micStop);
+
+/* ---------- Kamera tablet -> webcam laptop ---------- */
+// Kamera iPad/HP dikirim ke laptop sebagai gambar JPEG ("RPV1" + JPEG) dan muncul di
+// kamera virtual "OBS Virtual Camera", yang bisa dipilih di Zoom, Google Meet, WhatsApp, Teams.
+const CAM = { stream: null, timer: 0, facing: 'user', pending: false, busy: false,
+              fps: 15, maxW: 960, q: 0.65, canvas: null, told: false };
+
+function updateCamUI() {
+  const on = !!CAM.stream && !CAM.pending;
+  setTile($('#camBtn'), '📷', on ? 'Kamera ke laptop · nyala' : 'Kamera ke laptop');
+  $('#camBtn').classList.toggle('on', on);
+  $('#camBtn').setAttribute('aria-checked', String(on));
+  $('#camBox').hidden = !on;
+  $('#camVideo').classList.toggle('mirror', CAM.facing === 'user');
+}
+
+async function camOpenStream() {
+  // iPad/iPhone hanya bisa membuka satu kamera: tutup yang lama dulu.
+  if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
+  CAM.stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: CAM.facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+  });
+  const v = $('#camVideo');
+  v.srcObject = CAM.stream;
+  try { await v.play(); } catch {}
+}
+
+async function camStart() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.isSecureContext) {
+    notify('Kamera tidak tersedia', 'Buka CLAY lewat alamat https (aplikasi yang terpasang).', '', 7000);
+    return;
+  }
+  CAM.pending = true;
+  try {
+    await camOpenStream();
+  } catch (err) {
+    CAM.pending = false; camCleanup(); updateCamUI();
+    notify('Izin kamera ditolak', 'Izinkan kamera untuk CLAY di pengaturan ' + DEV + ', lalu coba lagi.', '', 8000);
+    return;
+  }
+  send({ t: 'cam', on: true });  // laptop membuka OBS Virtual Camera, jawabannya di onCamResult
+}
+
+function onCamResult(m) {
+  if (!m.ok) {
+    CAM.pending = false; camCleanup(); updateCamUI();
+    const why = {
+      noobs: ['Kamera virtual belum ada di laptop', 'Pasang OBS Studio di laptop (gratis, obsproject.com), lalu coba lagi.'],
+      busy: ['Kamera virtual sedang dipakai OBS', 'Di OBS, matikan "Start Virtual Camera", lalu coba lagi.'],
+      nolib: ['Fitur kamera belum ada di laptop', 'Perbarui CLAY di laptop, lalu coba lagi.'],
+    }[m.reason] || ['Kamera gagal dinyalakan', m.msg || ''];
+    notify(why[0], why[1], '', 10000);
+    return;
+  }
+  CAM.pending = false;
+  if (!CAM.stream) { send({ t: 'cam', on: false }); return; }   // sudah dimatikan sambil menunggu
+  if (!CAM.timer) CAM.timer = setInterval(camTick, 1000 / CAM.fps);
+  updateCamUI();
+  if (!CAM.told) {
+    CAM.told = true;
+    notify('Kamera ke laptop menyala', 'Di Zoom/Meet/WhatsApp laptop, pilih kamera "OBS Virtual Camera".',
+      'Ketuk ✕ di pratinjau untuk mematikan.', 8000);
+  }
+}
+
+// Ambil satu gambar dari kamera dan kirim; dilewati kalau koneksi masih sibuk.
+function camTick() {
+  const v = $('#camVideo');
+  if (CAM.busy || !CAM.stream || !S.authed || !S.ws || S.ws.readyState !== 1 || !v.videoWidth) return;
+  if (S.ws.bufferedAmount > 256 * 1024) return;
+  const scale = Math.min(1, CAM.maxW / Math.max(v.videoWidth, v.videoHeight));
+  const c = CAM.canvas || (CAM.canvas = document.createElement('canvas'));
+  c.width = Math.round(v.videoWidth * scale);
+  c.height = Math.round(v.videoHeight * scale);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  CAM.busy = true;
+  c.toBlob(async blob => {
+    try {
+      if (!blob || !CAM.stream || !S.ws || S.ws.readyState !== 1) return;
+      const jpg = new Uint8Array(await blob.arrayBuffer());
+      const buf = new Uint8Array(4 + jpg.length);
+      buf.set([82, 80, 86, 49]);   // "RPV1"
+      buf.set(jpg, 4);
+      S.ws.send(buf.buffer);
+      S.bytesUp += buf.length;
+    } finally {
+      CAM.busy = false;
+    }
+  }, 'image/jpeg', CAM.q);
+}
+
+function camCleanup() {
+  clearInterval(CAM.timer); CAM.timer = 0;
+  if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
+  CAM.stream = null;
+  $('#camVideo').srcObject = null;
+}
+
+function camStop() {
+  send({ t: 'cam', on: false });
+  camCleanup(); updateCamUI();
+}
+
+$('#camBtn').addEventListener('click', () => {
+  setMenu(false);
+  if (CAM.stream || CAM.pending) camStop(); else camStart();
+});
+$('#camOff').addEventListener('click', camStop);
+$('#camFlip').addEventListener('click', async () => {
+  CAM.facing = CAM.facing === 'user' ? 'environment' : 'user';
+  try {
+    await camOpenStream();
+  } catch {
+    CAM.facing = CAM.facing === 'user' ? 'environment' : 'user';
+    try { await camOpenStream(); } catch { camStop(); }
+  }
+  updateCamUI();
+});
 
 /* ---------- Pembaruan dari menu ---------- */
 function markUpdate(on) {
