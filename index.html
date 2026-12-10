@@ -168,7 +168,7 @@ body.kb-on { --sab: 0px; }
 #drawer.drag { transition: none; }
 @media (prefers-reduced-motion: reduce) { #drawer, #scrim { transition: none; } }
 .dv { display: none; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-#drawer[data-view="menu"] #menu, #drawer[data-view="settings"] #settings { display: block; }
+#drawer[data-view="menu"] #menu, #drawer[data-view="settings"] #settings, #drawer[data-view="power"] #power { display: block; }
 .dv-head { display: flex; align-items: center; gap: 8px; margin: 2px 2px 12px; }
 .dv-head h2 { flex: 1; font-size: 17px; margin: 0; }
 .dv-x {
@@ -196,6 +196,14 @@ body.kb-on { --sab: 0px; }
 #monList .cap small { color: inherit; opacity: 0.7; font-weight: 400; }
 .menu-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 16px; text-align: left; }
 .menu-row .chev { margin-left: auto; color: var(--muted); }
+.menu-row + .menu-row { margin-top: 8px; }
+.pw-ic { width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
+button.pw-row { justify-content: flex-start; cursor: pointer; color: inherit; font-family: inherit; }
+button.pw-row:active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pw-row .pw-i { flex: none; width: 28px; font-size: 20px; text-align: center; }
+.pw-row.danger-l .set-l { color: var(--danger); }
+.pw-row.danger-l .set-l small { color: var(--muted); }
+.pw-note { display: block; margin: 10px 6px 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .hidden-app #edgeZone, .hidden-app #drawer, .hidden-app #scrim { display: none; }
 /* Info FPS & pemakaian data: dipindah dari pojok kiri atas ke menu samping */
 #status { display: none !important; }
@@ -700,7 +708,35 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
       <div class="menu-label">Layar yang ditampilkan</div>
       <div id="monList"></div>
     </div>
+    <button class="cap menu-row" id="powerBtn" role="menuitem"><span><svg class="pw-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span> Daya laptop <span class="chev">›</span></button>
     <button class="cap menu-row" id="setBtn" role="menuitem"><span>⚙︎</span> Pengaturan <span class="chev">›</span></button>
+  </div>
+
+  <div id="power" class="dv" role="dialog" aria-label="Daya laptop">
+    <div class="dv-head">
+      <button class="dv-x" id="powerBack" type="button" aria-label="Kembali ke menu">‹</button>
+      <h2>Daya laptop</h2>
+      <button class="dv-x" id="powerClose" type="button" aria-label="Tutup">✕</button>
+    </div>
+    <div class="set-group">
+      <button class="set-row pw-row" type="button" data-power="lock">
+        <span class="pw-i">🔒</span>
+        <span class="set-l">Kunci layar<small>Laptop tetap menyala dan tetap bisa diremote. Untuk masuk lagi, ketik kata sandi Windows.</small></span>
+      </button>
+      <button class="set-row pw-row" type="button" data-power="sleep">
+        <span class="pw-i">🌙</span>
+        <span class="set-l">Tidurkan<small>Hemat baterai. Setelah tidur, laptop hanya bisa dibangunkan langsung di laptopnya.</small></span>
+      </button>
+      <button class="set-row pw-row" type="button" data-power="restart">
+        <span class="pw-i">🔄</span>
+        <span class="set-l">Nyalakan ulang<small>Sambungan putus 1–2 menit, lalu tersambung lagi sendiri.</small></span>
+      </button>
+      <button class="set-row pw-row danger-l" type="button" data-power="shutdown">
+        <span class="pw-i"><svg class="pw-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+        <span class="set-l">Matikan<small>Setelah mati, laptop tidak bisa dinyalakan dari CLAY.</small></span>
+      </button>
+    </div>
+    <small class="pw-note">Nyalakan ulang dan Matikan menutup semua aplikasi. Simpan dulu pekerjaan yang masih terbuka di laptop.</small>
   </div>
 
   <div id="settings" class="dv" role="dialog" aria-label="Pengaturan">
@@ -909,6 +945,7 @@ function connect(pin) {
         S.cursor.x = m.x; S.cursor.y = m.y; S.cursorHold = performance.now() + 150; requestRender();
       } else if (m.t === 'ok') {
         S.authed = true; S.wantConnected = true; S.ut = m.ut || ''; S.retries = 0;
+        S.rebooting = false; S.powerBye = '';
         if (S.audioOn) send({ t: 'audio', on: true, q: S.audioQ });  // lanjutkan suara setelah tersambung ulang
         if (MIC.stream) send({ t: 'mic', on: true });                 // lanjutkan mic setelah tersambung ulang
         if (CAM.stream) send({ t: 'cam', on: true });                 // lanjutkan kamera setelah tersambung ulang
@@ -940,6 +977,8 @@ function connect(pin) {
         onTalkResult(m);
       } else if (m.t === 'launchres') {
         onLaunchResult(m);
+      } else if (m.t === 'powerres') {
+        onPowerResult(m);
       } else if (m.t === 'updres') {
         onUpdateResult(m);
       } else if (m.t === 'clipfile') {
@@ -979,10 +1018,19 @@ function connect(pin) {
     const wasAuthed = S.authed;
     S.authed = false;
     xferFailAll('Koneksi terputus.');
+    if (S.powerBye && S.wantConnected) {
+      // Laptop baru saja ditidurkan/dimatikan dari sini: jangan mencoba menyambung terus.
+      const bye = S.powerBye; S.powerBye = '';
+      S.wantConnected = false; closeMenus();
+      showLogin(''); loginMsg(bye);
+      return;
+    }
     if (S.wantConnected) {
       S.retries = (S.retries || 0) + (wasAuthed ? 0 : 1);
       // Setelah beberapa kali gagal, beri petunjuk yang paling sering jadi penyebab.
-      $('#lost').textContent = S.retries >= 3
+      $('#lost').textContent = S.rebooting
+        ? 'Laptop sedang menyala ulang. Menyambung lagi sendiri, tunggu 1–2 menit…'
+        : S.retries >= 3
         ? 'Belum tersambung ke laptop. Pastikan Tailscale di iPad menyala dan laptop hidup. Mencoba lagi…'
         : 'Koneksi terputus. Mencoba lagi…';
       $('#lost').classList.add('show');
@@ -2512,6 +2560,40 @@ $('#pcCamBtn').addEventListener('click', () => {
   setMenu(false);
   send({ t: 'launch', app: 'camera' });
 });
+/* ---------- Daya laptop: kunci, tidurkan, nyalakan ulang, matikan ---------- */
+const POWER = {
+  lock:     { done: 'Laptop dikunci', fail: 'dikunci' },
+  sleep:    { ask: 'Tidurkan laptop?\n\nSetelah tidur, laptop tidak bisa dibangunkan dari CLAY. Harus dibangunkan langsung di laptopnya.',
+              done: 'Laptop akan tidur', fail: 'ditidurkan',
+              bye: 'Laptop sudah ditidurkan. Bangunkan langsung di laptopnya, lalu sambungkan lagi.' },
+  restart:  { ask: 'Nyalakan ulang laptop?\n\nSemua aplikasi ditutup. Pekerjaan yang belum disimpan akan hilang.',
+              done: 'Laptop akan menyala ulang', fail: 'dinyalakan ulang' },
+  shutdown: { ask: 'Matikan laptop?\n\nSemua aplikasi ditutup, dan pekerjaan yang belum disimpan akan hilang. Setelah mati, laptop tidak bisa dinyalakan dari CLAY.',
+              done: 'Laptop akan mati', fail: 'dimatikan',
+              bye: 'Laptop sudah dimatikan. Nyalakan langsung di laptopnya, lalu sambungkan lagi.' },
+};
+$('#powerBtn').addEventListener('click', () => showDrawer('power'));
+$('#powerBack').addEventListener('click', () => showDrawer('menu'));
+$('#powerClose').addEventListener('click', hideDrawer);
+$('#power').addEventListener('click', e => {
+  const row = e.target.closest('[data-power]');
+  if (!row) return;
+  const action = row.dataset.power, p = POWER[action];
+  if (p.ask && !confirm(p.ask)) return;
+  hideDrawer();
+  send({ t: 'power', action });
+});
+function onPowerResult(m) {
+  const p = POWER[m.action];
+  if (!p) return;
+  if (!m.ok) {
+    notify('Laptop gagal ' + p.fail, 'Coba sekali lagi, atau lakukan lewat menu Start di laptop.', '', 6000);
+    return;
+  }
+  if (p.bye) S.powerBye = p.bye;
+  if (m.action === 'restart') S.rebooting = true;
+  notify(p.done, m.delay ? `Dalam ${m.delay} detik.` : 'Layar kunci akan terlihat sebentar lagi.', '', 5000);
+}
 function onLaunchResult(m) {
   if (m.ok) notify(m.name + ' laptop dibuka', 'Tunggu sebentar sampai aplikasinya muncul di layar.', '', 3000);
   else notify(m.name + ' laptop gagal dibuka', 'Coba buka lewat menu Start di laptop.', '', 6000);
@@ -3040,7 +3122,7 @@ if (DEV !== 'iPad') {
       if (el.placeholder.includes('iPad')) el.placeholder = el.placeholder.replace(/iPad/g, DEV);
     });
   };
-  ['#menu', '#settings', '#clipPanel', '#clipToast', '#login', '#voicePanel'].forEach(sel => {
+  ['#menu', '#settings', '#power', '#clipPanel', '#clipToast', '#login', '#voicePanel'].forEach(sel => {
     const el = $(sel); if (!el) return;
     fix(el);
     new MutationObserver(() => fix(el)).observe(el, { childList: true, subtree: true, characterData: true });
