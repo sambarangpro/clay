@@ -378,6 +378,10 @@ a.file-open { display: flex; align-items: center; justify-content: center; flex:
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 #talkHold.talking { background: var(--danger); transform: scale(0.98); }
+/* Bar kecil: seberapa keras suara dari mikrofon laptop yang sedang masuk */
+#talkBox .talk-meter { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.15);
+  margin-bottom: 8px; overflow: hidden; }
+#talkLevel { display: block; height: 100%; width: 0; background: #3ecf6e; transition: width 0.12s; }
 /* Pratinjau kamera yang sedang dikirim ke laptop sebagai webcam */
 #camBox {
   position: absolute; top: 40px; left: 12px; z-index: 6; width: 132px;
@@ -575,6 +579,7 @@ body.pad-on:not(.kb-on) #padWrap { padding-top: 16px; }
 <div id="talkBox" hidden role="group" aria-label="Interkom dengan orang di dekat laptop">
   <div class="talk-head"><span id="talkState">📞 Interkom · mendengarkan</span>
     <button id="talkOff" type="button" aria-label="Tutup interkom">✕</button></div>
+  <div class="talk-meter" title="Suara yang masuk dari mikrofon laptop"><i id="talkLevel"></i></div>
   <button id="talkHold" type="button">🎙 Tahan untuk bicara</button>
 </div>
 <div id="camBox" hidden aria-label="Kamera ke laptop aktif">
@@ -2135,6 +2140,7 @@ function onAudio(buf) {
   const pcm = new Int16Array(buf, 12, (buf.byteLength - 12) >> 1);
   const frames = Math.floor(pcm.length / ch);
   if (!frames) return;
+  if (fromMic) talkMeter(pcm);
   const ab = A.ctx.createBuffer(ch, frames, rate);
   for (let c = 0; c < ch; c++) {
     const out = ab.getChannelData(c);
@@ -2413,8 +2419,11 @@ async function talkStart() {
   if (navigator.audioSession) { try { navigator.audioSession.type = 'play-and-record'; } catch {} }
   TALK.pending = true;
   try {
+    // Tanpa peredam gema: bicaranya bergantian (tahan tombol), jadi gema tidak terjadi.
+    // Dengan peredam gema, Android memindahkan suara ke "mode telepon" sehingga suara
+    // laptop jadi sangat pelan atau keluar dari speaker telinga.
     TALK.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     });
   } catch (err) {
     TALK.pending = false; talkCleanup(); updateTalkUI();
@@ -2453,6 +2462,16 @@ function onTalkResult(m) {
     notify('Interkom menyala', 'Suara di sekitar laptop terdengar di ' + DEV + '.',
       'Tahan tombol biru untuk bicara lewat speaker laptop.', 7000);
   }
+}
+
+// Bar suara masuk di panel interkom; turun sendiri kalau laptop hening.
+function talkMeter(pcm) {
+  let peak = 0;
+  for (let i = 0; i < pcm.length; i += 4) { const v = Math.abs(pcm[i]); if (v > peak) peak = v; }
+  const pct = Math.min(100, Math.round(Math.sqrt(peak / 32768) * 140));
+  $('#talkLevel').style.width = pct + '%';
+  clearTimeout(TALK.meterTimer);
+  TALK.meterTimer = setTimeout(() => { $('#talkLevel').style.width = '0'; }, 250);
 }
 
 function talkCleanup() {
